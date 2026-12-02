@@ -14,6 +14,8 @@ import { fillOutlines } from './fill.js';
 // see-through Marker does what the Highlighter did (ink.js keeps drawing doodles made with them).
 const TOOLS = ['pen', 'pencil', 'marker', 'fill', 'cal', 'eraser'];
 const STROKE_B = ['pen', 'pencil', 'cal'];
+// the sizes the first doodler had (Fine / Marker / Fat, and the eraser's matching three)
+const NOTCHES = { marker: [[8, 'Fine'], [14, 'Marker'], [30, 'Fat']], eraser: [[36, 'Fine'], [56, 'Marker'], [110, 'Fat']] };
 export const INKS = ['#0B0B0C', '#FF2D55', '#FF9EC2', '#2F7BFF', '#34C759', '#FF9A3C'];
 const MAX_ZOOM = 6;
 const LIMIT = 185000; // the server takes up to 200 KB for one thing
@@ -336,20 +338,29 @@ export function openDoodler(app) {
   const sizeIn = h('input.dz-range', { type: 'range', min: 0, max: 1000, step: 1 });
   const opIn = h('input.dz-range', { type: 'range', min: 5, max: 100, step: 1 });
   const sizeVal = h('span.dz-val'), opVal = h('span.dz-val'), popName = h('span.dz-pop-name');
-  const opRow = h('div.dz-field', h('div.dz-label', h('span', 'Opacity'), opVal), opIn);
-  const sizeRow = h('div.dz-field', h('div.dz-label', h('span', 'Size'), sizeVal), sizeIn);
+  const ticks = h('div.dz-ticks');
+  const opRow = h('div.dz-field', h('div.dz-label', h('span', 'Opacity'), opVal), h('div.dz-slide', opIn));
+  const sizeRow = h('div.dz-field', h('div.dz-label', h('span', 'Size'), sizeVal), h('div.dz-slide', ticks, sizeIn));
   pop.append(popName, preview, sizeRow, opRow);
   // the size slider eases in, so the small sizes get most of its length
-  const toSlider = (t) => { const b = BRUSHES[t]; if (b.max <= b.min) return 0; return Math.round(Math.sqrt((tools[t].size - b.min) / (b.max - b.min)) * 1000); };
+  const sliderAt = (t, size) => { const b = BRUSHES[t]; if (b.max <= b.min) return 0; return Math.round(Math.sqrt((size - b.min) / (b.max - b.min)) * 1000); };
+  const toSlider = (t) => sliderAt(t, tools[t].size);
   const fromSlider = (t, v) => { const b = BRUSHES[t]; return Math.round((b.min + (b.max - b.min) * Math.pow(v / 1000, 2)) * 2) / 2; };
-  sizeIn.addEventListener('input', () => { tools[tool].size = fromSlider(tool, +sizeIn.value); popLabels(); drawPreview(); });
+  // the old Fine / Marker / Fat sizes are notches on the slider; it settles onto one when you pass close by
+  const notch = () => (NOTCHES[tool] || []).find(([v]) => v === tools[tool].size);
+  sizeIn.addEventListener('input', () => {
+    let v = +sizeIn.value, size = fromSlider(tool, v);
+    for (const [n] of NOTCHES[tool] || []) { const at = sliderAt(tool, n); if (Math.abs(v - at) < 24) { sizeIn.value = at; size = n; break; } }
+    tools[tool].size = size; popLabels(); drawPreview();
+  });
   opIn.addEventListener('input', () => { tools[tool].op = +opIn.value / 100; popLabels(); drawPreview(); nibs[tool].innerHTML = nib(tool, tools[tool]); });
   for (const i of [sizeIn, opIn]) i.addEventListener('change', saveTools);
-  const popLabels = () => { sizeVal.textContent = String(tools[tool].size); opVal.textContent = Math.round(tools[tool].op * 100) + '%'; };
+  const popLabels = () => { const n = notch(); sizeVal.textContent = n ? `${n[1]} · ${n[0]}` : String(tools[tool].size); opVal.textContent = Math.round(tools[tool].op * 100) + '%'; };
   function openPop(el) {
     popName.textContent = BRUSHES[tool].name;
     sizeIn.value = toSlider(tool); opIn.value = Math.round(tools[tool].op * 100);
     opRow.hidden = tool === 'eraser'; sizeRow.hidden = tool === 'fill';
+    ticks.replaceChildren(...(NOTCHES[tool] || []).map(([v]) => h('span.dz-tick', { style: { left: `calc(13px + (100% - 26px) * ${sliderAt(tool, v) / 1000})` } })));
     popLabels();
     pop.hidden = false;
     const pw = pop.offsetWidth, rw = root.clientWidth, br = el.getBoundingClientRect(), rr = root.getBoundingClientRect();
@@ -411,14 +422,18 @@ export function openDoodler(app) {
 // tool's color (SVG, 44 × 84; the tip is at the top, the tray hides the bottom)
 function nib(t, { color, op }) {
   const c = color, a = Math.max(0.35, op).toFixed(2), line = 'rgba(0,0,0,0.16)';
-  const body = `<rect x="12.5" y="34" width="19" height="60" rx="5" fill="#fff" stroke="${line}"/>`;
+  const body = (y) => `<rect x="12.5" y="${y}" width="19" height="${92 - y}" rx="5" fill="#fff" stroke="${line}"/>`;
   const shapes = {
-    pen: `<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body}`,
-    pencil: `<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body}`,
-    marker: `<rect x="15.5" y="8" width="13" height="32" rx="6.5" fill="${c}" opacity="${a}"/>${body}`,
-    fill: `<path d="M11 33c0-15 22-15 22 0" fill="none" stroke="#C7C7CC" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 33h25l-3 60h-19z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="33" rx="12.5" ry="3.6" fill="${c}" opacity="${a}"/><path d="M30.5 34.5v6.5a2 2 0 0 0 4 0v-7z" fill="${c}" opacity="${a}"/>`,
-    cal: `<path d="M15.5 40V17l13-9v32z" fill="${c}" opacity="${a}"/>${body}`,
-    eraser: `<rect x="14" y="9" width="16" height="31" rx="5" fill="#E5E5EA"/>${body}`,
+    pen: `<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body(34)}`,
+    pencil: `<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body(34)}`,
+    // a short round felt tip in a little collar
+    marker: `<rect x="16.5" y="14" width="11" height="14" rx="5.5" fill="${c}" opacity="${a}"/><path d="M14 37 16.5 26h11l2.5 11z" fill="#fff" stroke="${line}"/>${body(34)}`,
+    // a bucket of paint with its handle up
+    fill: `<path d="M10.5 22C10.5 3 33.5 3 33.5 22" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-linecap="round"/><path d="M8.5 21h27l-3.2 72H11.7z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="21" rx="13.5" ry="4.2" fill="${c}" opacity="${a}"/><path d="M29.6 23v8.4a2.3 2.3 0 0 0 4.6 0V22z" fill="${c}" opacity="${a}"/>`,
+    // a fountain-pen nib with a broad, cut tip: slit and breather hole
+    cal: `<path d="M13.5 39C13.5 29 17 20 19.6 11h4.8C27 20 30.5 29 30.5 39z" fill="${c}" opacity="${a}"/><path d="M22 13.5v12" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="22" cy="28" r="2.1" fill="#fff"/>${body(37)}`,
+    // a classic pink rubber eraser, slanted top
+    eraser: `<path d="M11 19 15.5 9h13l4.5 10z" fill="#FFC6D1"/><rect x="11" y="19" width="22" height="74" fill="#FF9DB1"/>`,
   };
   return `<svg viewBox="0 0 44 84" width="44" height="84" aria-hidden="true">${shapes[t]}</svg>`;
 }
