@@ -2,7 +2,7 @@
 // zoom and drag with two fingers, one finger always draws. Tools sit in a tray at the bottom like
 // pens in a cup: Marker, Pen, Pencil, Fill (tap inside a shape), Calligraphy, Eraser. Tap one to
 // pick it, tap it again for its size and opacity. Each tool keeps its own
-// color, size and opacity. Six primary inks plus any color from the phone's own picker (the last
+// color, size and opacity. Six primary inks plus any color from the picker behind the rainbow ring (the last
 // few you made stay in the row). Undo, redo and clear. Whatever you were drawing waits for you
 // if you close it, until you drop it in. Two-finger tap undoes, three-finger tap redoes; hold a
 // finger still on the board to pick up a color from the drawing.
@@ -358,18 +358,16 @@ export function openDoodler(app) {
   }
   function drawColors() {
     const now = tool === 'eraser' ? null : tools[tool].color.toLowerCase();
-    const sw = (c) => h(`button.dz-sw${now === c.toLowerCase() ? '.on' : ''}`, { type: 'button', 'aria-label': 'Color', style: { background: c }, onclick: () => setColor(c) });
-    const input = h('input', { type: 'color', value: (now || tools[lastInk].color).toLowerCase(), 'aria-label': 'More colors' });
-    input.addEventListener('input', () => setColor(input.value, true));
-    input.addEventListener('change', () => { setColor(input.value); keepRecent(input.value); });
+    const sw = (c) => h(`button.dz-sw${now === c.toLowerCase() ? '.on' : ''}`, { type: 'button', 'aria-label': 'Color', style: { background: c }, onclick: () => { closePicker(); setColor(c); } });
+    const more = h('button.dz-more', { type: 'button', 'aria-label': 'More colors', onclick: (e) => (picker.hidden ? openPicker(e.currentTarget) : closePicker()) });
     const custom = now && ![...INKS, ...recent].map((c) => c.toLowerCase()).includes(now);
     colorRow.classList.toggle('erasing', tool === 'eraser');
-    colorRow.replaceChildren(...[...INKS.map(sw), ...recent.map(sw), custom ? sw(now) : null, h('label.dz-more', input)].filter(Boolean));
+    colorRow.replaceChildren(...[...INKS.map(sw), ...recent.map(sw), custom ? sw(now) : null, more].filter(Boolean));
   }
   function setColor(c, quiet) {
-    if (tool === 'eraser') { tool = lastInk; }
+    if (tool === 'eraser') { tool = lastInk; quiet = false; } // the tray has to show the switch
     tools[tool].color = c; saveTools();
-    if (quiet) { // dragging around the system picker: just the nib and the preview
+    if (quiet) { // dragging around the picker: just the nib and the preview
       nibs[tool] && (nibs[tool].innerHTML = nib(tool, tools[tool]));
       if (!pop.hidden) drawPreview();
       return;
@@ -422,7 +420,57 @@ export function openDoodler(app) {
     pop.style.bottom = (tray.offsetHeight + 10) + 'px';
     drawPreview();
   }
-  function closePop() { pop.hidden = true; }
+  function closePop() { pop.hidden = true; closePicker(); }
+
+  // ── more colors: our own picker (Manu, Dec 2: the iPhone's own picker closed itself when you let
+  // go, and its Spectrum tab misbehaved; the color row was redrawn under it, taking its input away).
+  // A square for saturation (across) and brightness (down), a rainbow slider for the hue.
+  const svCanvas = h('canvas.dz-sv'), svRing = h('div.dz-sv-ring'), pickSw = h('span.dz-pick-sw');
+  const svBox = h('div.dz-svbox', svCanvas, svRing);
+  const hueIn = h('input.dz-range', { type: 'range', min: 0, max: 359, step: 1, 'aria-label': 'Hue' });
+  const picker = h('div.dz-pop.dz-picker', { hidden: true },
+    h('div.dz-pick-head', h('span.dz-pop-name', 'Color'), pickSw), svBox, h('div.dz-slide.dz-hue', hueIn));
+  root.append(picker);
+  let hsv = [0, 1, 1], svDrag = false;
+  function drawSV() {
+    const w = svBox.clientWidth || 248, hh = svBox.clientHeight || 150;
+    svCanvas.width = Math.round(w * dpr); svCanvas.height = Math.round(hh * dpr);
+    const x = svCanvas.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = hsvHex(hsv[0], 1, 1); x.fillRect(0, 0, w, hh);
+    let g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, hh);
+    g = x.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+    x.fillStyle = g; x.fillRect(0, 0, w, hh);
+    placeRing();
+  }
+  function placeRing() {
+    const c = hsvHex(...hsv);
+    svRing.style.left = (hsv[1] * 100) + '%'; svRing.style.top = ((1 - hsv[2]) * 100) + '%';
+    svRing.style.background = c; pickSw.style.background = c;
+  }
+  const pickLive = (commit) => { const c = hsvHex(...hsv); placeRing(); setColor(c, !commit); if (commit) keepRecent(c); };
+  const svAt = (e) => {
+    const r = svBox.getBoundingClientRect();
+    hsv[1] = clamp((e.clientX - r.left) / r.width, 0, 1); hsv[2] = 1 - clamp((e.clientY - r.top) / r.height, 0, 1);
+    pickLive(false);
+  };
+  svBox.addEventListener('pointerdown', (e) => { try { svBox.setPointerCapture(e.pointerId); } catch {} svDrag = true; svAt(e); });
+  svBox.addEventListener('pointermove', (e) => { if (svDrag) svAt(e); });
+  const svUp = () => { if (!svDrag) return; svDrag = false; pickLive(true); };
+  svBox.addEventListener('pointerup', svUp); svBox.addEventListener('pointercancel', svUp);
+  hueIn.addEventListener('input', () => { hsv[0] = +hueIn.value; drawSV(); pickLive(false); });
+  hueIn.addEventListener('change', () => pickLive(true));
+  function openPicker(el) {
+    pop.hidden = true;
+    hsv = hexHsv(tools[tool === 'eraser' ? lastInk : tool].color);
+    hueIn.value = Math.round(hsv[0]);
+    picker.hidden = false;
+    const pw = picker.offsetWidth, rw = root.clientWidth, br = el.getBoundingClientRect(), rr = root.getBoundingClientRect();
+    picker.style.left = clamp(br.left - rr.left + br.width / 2 - pw / 2, 12, rw - pw - 12) + 'px';
+    picker.style.bottom = (tray.offsetHeight + 10) + 'px';
+    drawSV();
+  }
+  function closePicker() { if (picker) picker.hidden = true; }
   // a squiggle with the tool, at the size it will come out at this zoom
   function drawPreview() {
     const cw = preview.clientWidth || 252, ch = preview.clientHeight || 72;
@@ -470,6 +518,20 @@ export function openDoodler(app) {
   requestAnimationFrame(measure);
   measure();
   if (!store('doodleHint')) { store('doodleHint', 1); setTimeout(() => toast('Two fingers to zoom and move around.'), 700); }
+}
+
+// ── colors as hue (0..360), saturation and value (0..1)
+function hsvHex(hh, s, v) {
+  const f = (n) => { const k = (n + hh / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hexHsv(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); const n = m ? parseInt(m[1], 16) : 0;
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  let hh = 0;
+  if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(hh * 60 + 360) % 360, mx ? d / mx : 0, mx];
 }
 
 // ── the tools standing in the tray: flat and minimal (Manu, Dec 2), white bodies, the tip in the

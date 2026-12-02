@@ -301,7 +301,13 @@ canvas.doodle-pad { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px
 .dz-sw.on { box-shadow: 0 0 0 2.5px #fff, 0 0 0 4.5px var(--ink); }
 .dz-more { position: relative; display: block; background: conic-gradient(#FF3B30, #FF9500, #FFCC00, #34C759, #00C7BE, #007AFF, #AF52DE, #FF2D55, #FF3B30); }
 .dz-more::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #fff; pointer-events: none; }
-.dz-more input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.dz-picker { width: 280px; }
+.dz-pick-head { display: flex; justify-content: space-between; align-items: center; }
+.dz-pick-sw { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.15); }
+.dz-svbox { position: relative; height: 150px; margin: 12px 0 6px; touch-action: none; cursor: crosshair; }
+.dz-sv { display: block; width: 100%; height: 100%; border-radius: 12px; }
+.dz-sv-ring { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); pointer-events: none; }
+.dz-slide.dz-hue::before { top: 11px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); }
 .dz-pop { position: absolute; z-index: 3; width: 280px; padding: 14px 16px 14px; background: #fff; border-radius: 22px; box-shadow: 0 12px 40px rgba(0,0,0,0.18), 0 0 0 0.5px rgba(0,0,0,0.08); }
 .dz-pop-name { display: block; font: 500 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 .dz-preview { display: block; width: 100%; height: 72px; margin: 6px 0 4px; }
@@ -312,6 +318,7 @@ canvas.doodle-pad { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px
 .dz-slide::before { content: ''; position: absolute; left: 13px; right: 13px; top: 14px; height: 4px; border-radius: 2px; background: #E5E5EA; }
 .dz-tick { position: absolute; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: #AEAEB2; }
 .dz-range { position: relative; z-index: 1; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 32px; margin: 0; background: transparent; touch-action: pan-x; }
+.dz-range:focus, .dz-range:focus-visible { outline: none; box-shadow: none; }
 .dz-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: transparent; }
 .dz-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.28), 0 0 0 0.5px rgba(0,0,0,0.08); }
 .dz-range::-moz-range-track { height: 4px; border-radius: 2px; background: transparent; }
