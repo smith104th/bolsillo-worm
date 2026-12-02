@@ -487,7 +487,7 @@ function nib(t, { color, op }) {
     // a bucket of paint with its handle up
     fill: [`<path d="M10.5 22C10.5 3 33.5 3 33.5 22" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-linecap="round"/><path d="M8.5 21h27l-3.2 72H11.7z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="21" rx="13.5" ry="4.2" fill="${c}" opacity="${a}"/><path d="M29.6 23v8.4a2.3 2.3 0 0 0 4.6 0V22z" fill="${c}" opacity="${a}"/>`, 6.8],
     // a fountain-pen nib with a broad, cut tip: slit and breather hole
-    cal: [`<path d="M13.5 39C13.5 29 17 20 19.6 11h4.8C27 20 30.5 29 30.5 39z" fill="${c}" opacity="${a}"/><path d="M22 13.5v12" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="22" cy="28" r="2.1" fill="#fff"/>${body(37)}`, 11],
+    cal: [`<path d="M13.5 39C13.5 29 17 20 19.6 11h4.8C27 20 30.5 29 30.5 39z" fill="${c}" opacity="${a}"/><path d="M22 13.5v12" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="22" cy="28" r="2.1" fill="#fff"/><path d="M12.5 93V37h19v56z" fill="#fff" stroke="${line}"/>`, 11], // flat-topped body: a straight edge under the nib
     // a classic pink rubber eraser, slanted top
     eraser: [`<path d="M11 19 15.5 9h13l4.5 10z" fill="#FFC6D1"/><rect x="11" y="19" width="22" height="74" fill="#FF9DB1"/>`, 9],
   };
