@@ -33,9 +33,19 @@ export function fillOutlines(strokes, bx, by, res = 1000) {
   let open = new Uint8Array(N); for (let i = 0; i < N; i++) open[i] = like[i] && !thick[i] ? 1 : 0;
   if (!open[i0]) open = like; // tapped right next to a line: no gap closing there
   const region = flood(open, R, i0);
-  // take back what the thickening took (only over like pixels), then tuck a hair under the lines
-  const back = dilate(region, R, g + 1);
-  for (let i = 0; i < N; i++) back[i] = back[i] && (like[i] || region[i]) ? 1 : 0;
+  // The plain flood (no thickening) reaches right into narrow corners. Use it unless it got out
+  // through a gap: then it reaches open paper (away from every line) that the thickened flood
+  // couldn't, and we keep the thickened one, taking back what the thickening took (Manu, Dec 2:
+  // fills stopped short of the tips of narrow corners).
+  const raw = open === like ? region : flood(like, R, i0);
+  let leaked = false;
+  for (let i = 0; i < N; i++) if (raw[i] && !region[i] && !thick[i]) { leaked = true; break; }
+  let back = raw;
+  if (leaked) {
+    back = dilate(region, R, g + 1);
+    for (let i = 0; i < N; i++) back[i] = back[i] && (like[i] || region[i]) ? 1 : 0;
+  }
+  // then tuck a hair under the lines
   const mask = empty ? dilate(back, R, Math.max(1, Math.round(1.5 * f))) : dilate(back, R, 1);
   const loops = trace(mask, R);
   const out = [];
