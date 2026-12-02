@@ -515,7 +515,8 @@ export function openDoodler(app) {
 
   const panes = { Grid: gridEl, Spectrum: specEl, Sliders: slidersEl };
   const picker = h('div.dz-pop.dz-picker', { hidden: true },
-    h('div.dz-pick-head', h('span.dz-pop-name', 'Color'), pickSw), seg, gridEl, specEl, slidersEl);
+    h('div.dz-pick-head', h('span.dz-pop-name', 'Color'), pickSw), seg,
+    h('div.dz-panes', gridEl, specEl, slidersEl)); // one fixed height for all three tabs (Manu: the window kept resizing)
   root.append(picker);
   function showTab(t) {
     pickTab = t; store('doodlePickTab', t);
