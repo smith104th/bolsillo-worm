@@ -4,7 +4,7 @@ import { seeded, hash } from './util.js';
 import { drawEmoji } from './brush.js';
 import { envelopeImage, iconShadow, noShadow, roundRect, drawGlyphTile, trinketEmoji, drawRecord } from './icons.js';
 import { PROVIDERS } from './music.js';
-import { FOOD_SET, colombiaOn } from './together.js';
+import { FOOD_SET } from './together.js';
 
 
 // ── light-wash denim, flat color + woven texture ─────────────
@@ -160,10 +160,15 @@ export function lipsSVG(color = '#C41E3A') {
 }
 
 // ── food ─────────────────────────────────────────────────────
-// Two menus. 'classic' (Buenos Aires snacks) is archived since Nov 26; 'colombia' is on from noon
-// that day. Switch back with FOOD_SET in together.js. Every set keeps its names so old feed
-// messages still read right.
+// Menus. 'casa' is on since Dec 2 (Manu): the Buenos Aires set with an arepa bite in the apple
+// peel's slot. 'classic' (archived Nov 26) and 'colombia' (Nov 26 to Dec 2) stay here. Switch with
+// FOOD_SET in together.js. Every set keeps its names so old feed messages still read right.
 export const FOOD_SETS = {
+  casa: {
+    medialuna: 'a medialuna crumb', alfajor: 'a bite of alfajor', frutilla: 'a strawberry',
+    arepa: 'a bite of arepa', galletita: 'a cookie crumb', arroz: 'a bit of white rice',
+    empanada: 'an empanada corner', hoja: 'a fresh leaf', pochoclo: 'some popcorn',
+  },
   classic: {
     medialuna: 'a medialuna crumb', alfajor: 'a bite of alfajor', frutilla: 'a strawberry',
     manzana: 'an apple peel', galletita: 'a cookie crumb', arroz: 'a bit of white rice',
@@ -175,10 +180,10 @@ export const FOOD_SETS = {
     oblea: 'a bite of oblea', granadilla: 'some granadilla',
   },
 };
-export const foods = () => FOOD_SETS[FOOD_SET === 'colombia' && colombiaOn() ? 'colombia' : 'classic'];
+export const foods = () => FOOD_SETS[FOOD_SET] || FOOD_SETS.casa;
 export const FOODS = FOOD_SETS.classic; // kept for old imports
 const RETIRED_FOODS = { banana: 'a bit of banana', cafe: 'coffee grounds' };
-export const foodName = (k) => FOOD_SETS.colombia[k] || FOOD_SETS.classic[k] || RETIRED_FOODS[k] || 'a crumb';
+export const foodName = (k) => FOOD_SETS.casa[k] || FOOD_SETS.colombia[k] || FOOD_SETS.classic[k] || RETIRED_FOODS[k] || 'a crumb';
 export function drawFood(x, kind, s = 10) {
   x.save();
   switch (kind) {

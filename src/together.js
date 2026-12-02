@@ -1,7 +1,7 @@
 // Medellín (Manu, Nov 26): Vio lands in Medellín. From noon (Bogotá = EST) both worms live in
 // the same pocket and both headers say Medellín, until the visit ends. Two things stay on after
-// the visit: the Colombian foods and the sombrero vueltiao. To go back to the old foods, set
-// FOOD_SET to 'classic'. To move the dates, change VISIT. `?together` forces it all on in the
+// the visit: the sombrero vueltiao (and the Colombian foods until Dec 2, now archived; the menu is
+// FOOD_SET). To move the dates, change VISIT. `?together` forces it all on in the
 // demo, `?apart` forces it off.
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 
@@ -10,10 +10,10 @@ export const VISIT = {
   to: Date.parse('2026-11-30T00:00:00-05:00'),
   place: { city: 'Medellín', country: 'Colombia', lat: 6.2442, lon: -75.5812, tz: 'America/Bogota' },
 };
-export const FOOD_SET = 'colombia'; // 'classic' = medialunas, alfajores and co. (archived in draw.js)
+export const FOOD_SET = 'casa'; // Buenos Aires + an arepa bite. Archived in draw.js: 'classic', 'colombia'
 
 const forced = params.has('together') ? true : params.has('apart') ? false : null;
-// on from noon on Nov 26, and stays on (foods, vueltiao)
+// on from noon on Nov 26, and stays on (the vueltiao)
 export const colombiaOn = (now = Date.now()) => forced ?? now >= VISIT.from;
 // the visit itself: same pocket, Medellín on both phones
 export const together = (now = Date.now()) => forced ?? (now >= VISIT.from && now < VISIT.to);
