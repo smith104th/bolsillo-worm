@@ -4,9 +4,11 @@
 // pick it, tap it again for its size and opacity. Each tool keeps its own
 // color, size and opacity. Six primary inks plus any color from the phone's own picker (the last
 // few you made stay in the row). Undo, redo and clear. Whatever you were drawing waits for you
-// if you close it, until you drop it in.
+// if you close it, until you drop it in. Two-finger tap undoes, three-finger tap redoes; hold a
+// finger still on the board to pick up a color from the drawing.
 import { h, clamp, store } from './util.js';
 import { sheet, icon, toast } from './ui.js';
+import { buzz } from './feel.js';
 import { BRUSHES, paintStroke, paintStrokes, packStroke, packPoints } from './ink.js';
 import { fillOutlines } from './fill.js';
 
@@ -133,6 +135,10 @@ export function openDoodler(app) {
   const ptrs = new Map();
   let mode = null; // 'draw' | 'pinch' | 'wait' (fingers still down after a pinch)
   let cur = null, pinch = null, rect = null, tap = null;
+  let gest = null; // the whole touch, first finger down to last finger up: for two- and three-finger taps
+  let hold = 0; // a finger held still: the eyedropper
+  const armHold = (q) => { clearTimeout(hold); hold = setTimeout(() => pickAt(q), 480); };
+  const disarm = () => { clearTimeout(hold); hold = 0; };
   const local = (e) => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
   const toBoard = (q) => [clamp((q.x - view.ox) / k(), -300, 1300), clamp((q.y - view.oy) / k(), -300, 1300)];
 
@@ -143,13 +149,15 @@ export function openDoodler(app) {
     cur = {
       live: 1, id: e.pointerId, e: tool === 'eraser' ? 1 : undefined, b: STROKE_B.includes(tool) ? tool : undefined,
       c: tool === 'eraser' ? '#FFFFFF' : t.color, w: t.size, o: t.op, p: [bx, by], r: BRUSHES[tool].pressure ? [pen ? e.pressure : 0.6] : null,
-      sx: q.x, sy: q.y, lx: q.x, ly: q.y, lt: e.timeStamp, pr: 0.6, born: performance.now(), pen,
+      sx: q.x, sy: q.y, sx0: q.x, sy0: q.y, lx: q.x, ly: q.y, lt: e.timeStamp, pr: 0.6, born: performance.now(), pen,
     };
     if (cur.e) eraseTo(bx, by, bx, by);
+    armHold(q);
     drawLive();
   }
   function addPoint(e) {
     const q = local(e);
+    if (hold && Math.hypot(q.x - cur.sx0, q.y - cur.sy0) > 7) disarm();
     // a light smoothing of the finger, so lines don't wobble; the last point catches up at the end
     cur.sx += (q.x - cur.sx) * 0.6; cur.sy += (q.y - cur.sy) * 0.6;
     const d = Math.hypot(cur.sx - cur.lx, cur.sy - cur.ly);
@@ -182,6 +190,7 @@ export function openDoodler(app) {
     lx.restore();
   }
   function endStroke(e) {
+    disarm();
     const c = cur; cur = null; mode = ptrs.size ? 'wait' : null;
     if (!c) return;
     if (e && !c.e) { // reach the finger
@@ -215,10 +224,34 @@ export function openDoodler(app) {
     commit(st, true);
   }
   function cancelStroke() {
+    disarm();
     const wasEraser = cur?.e; cur = null; drawLive();
     if (wasEraser) renderInk(); // put back what it had started to cut
   }
 
+  // the eyedropper: what's under a finger held still becomes the tool's color
+  function pickAt(q) {
+    hold = 0;
+    if (ptrs.size !== 1 || (mode !== 'draw' && mode !== 'fill')) return;
+    const [bx, by] = toBoard(q);
+    if (bx < 0 || by < 0 || bx >= 1000 || by >= 1000) return;
+    if (mode === 'draw') cancelStroke();
+    tap = null; mode = 'wait';
+    const d = ix.getImageData(clamp(Math.round(q.x * dpr), 0, ink.width - 1), clamp(Math.round(q.y * dpr), 0, ink.height - 1), 1, 1).data;
+    const a = d[3] / 255, over = (v) => Math.round(v * a + 255 * (1 - a)); // the ink over the white paper
+    const hex = '#' + [over(d[0]), over(d[1]), over(d[2])].map((v) => v.toString(16).padStart(2, '0')).join('');
+    setColor(hex); keepRecent(hex);
+    buzz(10);
+    // show the color it picked, just above the finger
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, live.width, live.height);
+    lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cy = Math.max(26, q.y - 52);
+    lx.beginPath(); lx.arc(q.x, cy, 21, 0, Math.PI * 2);
+    lx.fillStyle = hex; lx.fill();
+    lx.lineWidth = 4; lx.strokeStyle = '#fff'; lx.stroke();
+    lx.beginPath(); lx.arc(q.x, cy, 23.5, 0, Math.PI * 2); lx.lineWidth = 1; lx.strokeStyle = 'rgba(0,0,0,0.18)'; lx.stroke();
+    setTimeout(() => { if (!cur) drawLive(); }, 700);
+  }
   const two = () => { const [a, b] = [...ptrs.values()]; return { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
   function startPinch() {
     cancelAnimationFrame(anim);
@@ -226,7 +259,7 @@ export function openDoodler(app) {
       // a second finger right after the first means a pinch, not a line; later on, the line is kept
       if (performance.now() - cur.born < 280 || cur.p.length < 16) cancelStroke(); else endStroke(null);
     }
-    tap = null; mode = 'pinch';
+    tap = null; disarm(); mode = 'pinch';
     const { c, d } = two();
     pinch = { s0: view.s, ox0: view.ox, oy0: view.oy, c0: c, d0: d };
   }
@@ -247,8 +280,10 @@ export function openDoodler(app) {
     rect = stage.getBoundingClientRect();
     try { stage.setPointerCapture(e.pointerId); } catch {}
     ptrs.set(e.pointerId, local(e));
+    if (ptrs.size === 1) gest = { at: performance.now(), max: 1, moved: false, starts: new Map() };
+    if (gest) { gest.starts.set(e.pointerId, local(e)); gest.max = Math.max(gest.max, ptrs.size); }
     if (ptrs.size === 1 && !mode) {
-      if (tool === 'fill') { mode = 'fill'; const q = local(e); tap = { id: e.pointerId, x: q.x, y: q.y, at: performance.now() }; }
+      if (tool === 'fill') { mode = 'fill'; const q = local(e); tap = { id: e.pointerId, x: q.x, y: q.y, at: performance.now() }; armHold(q); }
       else startStroke(e);
     }
     else if (ptrs.size === 2 && mode !== 'pinch') startPinch();
@@ -256,21 +291,27 @@ export function openDoodler(app) {
   stage.addEventListener('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, local(e));
+    if (gest && !gest.moved) { const a = gest.starts.get(e.pointerId), q = local(e); if (a && Math.hypot(q.x - a.x, q.y - a.y) > 10) gest.moved = true; }
     if (mode === 'draw' && cur && e.pointerId === cur.id) {
       const evs = e.getCoalescedEvents?.() || [];
       let moved = false;
       for (const ev of evs.length ? evs : [e]) moved = addPoint(ev) || moved;
       if (moved) drawLive();
     } else if (mode === 'pinch' && ptrs.size >= 2) movePinch();
-    else if (mode === 'fill' && tap && e.pointerId === tap.id) { const q = local(e); if (Math.hypot(q.x - tap.x, q.y - tap.y) > 12) tap = null; }
+    else if (mode === 'fill' && tap && e.pointerId === tap.id) { const q = local(e); if (Math.hypot(q.x - tap.x, q.y - tap.y) > 12) { tap = null; disarm(); } }
   });
   const up = (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
     if (mode === 'draw' && cur && e.pointerId === cur.id) { if (e.type === 'pointercancel') cancelStroke(); else endStroke(e); }
     else if (mode === 'pinch' && ptrs.size < 2) endPinch();
-    else if (mode === 'fill') { const t = tap; tap = null; mode = ptrs.size ? 'wait' : null; if (t && e.type === 'pointerup' && t.id === e.pointerId) fillAt(t); }
-    if (!ptrs.size) mode = null;
+    else if (mode === 'fill') { const t = tap; tap = null; disarm(); mode = ptrs.size ? 'wait' : null; if (t && e.type === 'pointerup' && t.id === e.pointerId) fillAt(t); }
+    if (!ptrs.size) {
+      mode = null;
+      // a quick tap with two fingers undoes, with three redoes (like Procreate)
+      const g = gest; gest = null;
+      if (g && g.max >= 2 && !g.moved && e.type === 'pointerup' && performance.now() - g.at < 380) g.max === 2 ? undo(true) : redo(true);
+    }
   };
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
@@ -295,8 +336,9 @@ export function openDoodler(app) {
   function updateHist() {
     undoB.disabled = !past.length; redoB.disabled = !future.length; clearB.disabled = !strokes.length;
   }
-  function undo() { if (!past.length) return; future.push(strokes); strokes = past.pop(); renderInk(); updateHist(); saveDraft(); }
-  function redo() { if (!future.length) return; past.push(strokes); strokes = future.pop(); renderInk(); updateHist(); saveDraft(); }
+  const flash = (b) => { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); };
+  function undo(fromTap) { if (!past.length) return; future.push(strokes); strokes = past.pop(); renderInk(); updateHist(); saveDraft(); if (fromTap) { flash(undoB); buzz(8); } }
+  function redo(fromTap) { if (!future.length) return; past.push(strokes); strokes = future.pop(); renderInk(); updateHist(); saveDraft(); if (fromTap) { flash(redoB); buzz(8); } }
   function clearAll() { if (!strokes.length) return; past.push(strokes); strokes = []; future = []; renderInk(); updateHist(); saveDraft(); }
 
   // ── tools and colors
@@ -356,9 +398,11 @@ export function openDoodler(app) {
   const fromSlider = (t, v) => { const b = BRUSHES[t]; return Math.round((b.min + (b.max - b.min) * Math.pow(v / 1000, 2)) * 2) / 2; };
   // the old Fine / Marker / Fat sizes are notches on the slider; it settles onto one when you pass close by
   const notch = () => (NOTCHES[tool] || []).find(([v]) => v === tools[tool].size);
+  let onNotch = null;
   sizeIn.addEventListener('input', () => {
-    let v = +sizeIn.value, size = fromSlider(tool, v);
-    for (const [n] of NOTCHES[tool] || []) { const at = sliderAt(tool, n); if (Math.abs(v - at) < 24) { sizeIn.value = at; size = n; break; } }
+    let v = +sizeIn.value, size = fromSlider(tool, v), hit = null;
+    for (const [n] of NOTCHES[tool] || []) { const at = sliderAt(tool, n); if (Math.abs(v - at) < 24) { sizeIn.value = at; size = n; hit = n; break; } }
+    if (hit !== onNotch) { if (hit != null) buzz(8); onNotch = hit; } // a little tick as it lands on one
     tools[tool].size = size; popLabels(); drawPreview();
   });
   opIn.addEventListener('input', () => { tools[tool].op = +opIn.value / 100; popLabels(); drawPreview(); nibs[tool].innerHTML = nib(tool, tools[tool]); });
@@ -367,6 +411,7 @@ export function openDoodler(app) {
   const popLabels = () => { const n = notch(); sizeVal.textContent = n ? `${n[1]} · ${n[0]}` : String(Math.round(tools[tool].size)); opVal.textContent = Math.round(tools[tool].op * 100) + '%'; };
   function openPop(el) {
     popName.textContent = BRUSHES[tool].name;
+    onNotch = notch()?.[0] ?? null;
     sizeIn.value = toSlider(tool); opIn.value = Math.round(tools[tool].op * 100);
     opRow.hidden = tool === 'eraser'; sizeRow.hidden = tool === 'fill';
     ticks.replaceChildren(...(NOTCHES[tool] || []).map(([v]) => h('span.dz-tick', { style: { left: `calc(13px + (100% - 26px) * ${sliderAt(tool, v) / 1000})` } })));
@@ -420,7 +465,7 @@ export function openDoodler(app) {
   // ── go
   const onResize = () => { measure(); };
   window.addEventListener('resize', onResize);
-  function cleanup() { window.removeEventListener('resize', onResize); cancelAnimationFrame(anim); clearTimeout(wheelT); }
+  function cleanup() { window.removeEventListener('resize', onResize); cancelAnimationFrame(anim); clearTimeout(wheelT); disarm(); }
   drawTools(); drawColors(); updateHist();
   requestAnimationFrame(measure);
   measure();
@@ -433,8 +478,9 @@ function nib(t, { color, op }) {
   const c = color, a = Math.max(0.35, op).toFixed(2), line = 'rgba(0,0,0,0.16)';
   const body = (y) => `<rect x="12.5" y="${y}" width="19" height="${92 - y}" rx="5" fill="#fff" stroke="${line}"/>`;
   const shapes = { // [drawing, its top edge]
-    pen: [`<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body(34)}`, 4],
-    pencil: [`<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body(34)}`, 7],
+    // pen and pencil are one outline, tip and body together (no line where they meet)
+    pen: [`<rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/><path d="M12.5 93V40c0-3 .8-4.6 2.2-6.3L19.5 14h5l4.8 19.7c1.4 1.7 2.2 3.3 2.2 6.3v53z" fill="#fff" stroke="${line}"/>`, 4],
+    pencil: [`<path d="M12.5 93V40c0-3 .6-4.5 1.6-6.2L22 7l7.9 26.8c1 1.7 1.6 3.2 1.6 6.2v53z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>`, 7],
     // a short square felt tip in a little collar
     marker: [`<rect x="16.5" y="14" width="11" height="14" rx="1.2" fill="${c}" opacity="${a}"/><path d="M14 37 16.5 26h11l2.5 11z" fill="#fff" stroke="${line}"/>${body(34)}`, 14],
     // a bucket of paint with its handle up
