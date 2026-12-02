@@ -14,8 +14,15 @@ import { fillOutlines } from './fill.js';
 // see-through Marker does what the Highlighter did (ink.js keeps drawing doodles made with them).
 const TOOLS = ['pen', 'pencil', 'marker', 'fill', 'cal', 'eraser'];
 const STROKE_B = ['pen', 'pencil', 'cal'];
-// the sizes the first doodler had (Fine / Marker / Fat, and the eraser's matching three)
-const NOTCHES = { marker: [[8, 'Fine'], [14, 'Marker'], [30, 'Fat']], eraser: [[36, 'Fine'], [56, 'Marker'], [110, 'Fat']] };
+// three sizes on every slider, easy to hit again. Marker and Eraser keep the first doodler's
+// Fine / Marker / Fat (Manu: "a nod to the past doodles")
+const NOTCHES = {
+  pen: [[4, 'Fine'], [9, 'Medium'], [18, 'Bold']],
+  pencil: [[3, 'Fine'], [6, 'Medium'], [12, 'Bold']],
+  marker: [[8, 'Fine'], [14, 'Marker'], [30, 'Fat']],
+  cal: [[14, 'Fine'], [26, 'Medium'], [48, 'Bold']],
+  eraser: [[36, 'Fine'], [56, 'Marker'], [110, 'Fat']],
+};
 export const INKS = ['#0B0B0C', '#FF2D55', '#FF9EC2', '#2F7BFF', '#34C759', '#FF9A3C'];
 const MAX_ZOOM = 6;
 const LIMIT = 185000; // the server takes up to 200 KB for one thing
@@ -29,6 +36,7 @@ export function openDoodler(app) {
     const b = BRUSHES[t], v = saved[t] || {};
     tools[t] = { color: typeof v.color === 'string' ? v.color : INKS[1], size: clamp(+v.size || b.size, b.min, b.max), op: clamp(+v.op || b.op, 0.05, 1) };
   }
+  tools.fill.op = 1; // fills are always solid
   let tool = TOOLS.includes(store('doodleTool')) ? store('doodleTool') : 'marker';
   let lastInk = tool === 'eraser' ? 'marker' : tool;
   let recent = (store('doodleColors') || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 2);
@@ -302,7 +310,7 @@ export function openDoodler(app) {
     }));
   }
   function pickTool(t, el) {
-    if (t === tool) { pop.hidden ? openPop(el) : closePop(); return; }
+    if (t === tool) { if (t !== 'fill') pop.hidden ? openPop(el) : closePop(); return; } // the bucket has nothing to set
     tool = t; if (t !== 'eraser') lastInk = t;
     closePop(); saveTools(); drawTools(); drawColors();
   }
@@ -355,7 +363,8 @@ export function openDoodler(app) {
   });
   opIn.addEventListener('input', () => { tools[tool].op = +opIn.value / 100; popLabels(); drawPreview(); nibs[tool].innerHTML = nib(tool, tools[tool]); });
   for (const i of [sizeIn, opIn]) i.addEventListener('change', saveTools);
-  const popLabels = () => { const n = notch(); sizeVal.textContent = n ? `${n[1]} · ${n[0]}` : String(tools[tool].size); opVal.textContent = Math.round(tools[tool].op * 100) + '%'; };
+  // sizes show as whole numbers; the slider still moves in half steps
+  const popLabels = () => { const n = notch(); sizeVal.textContent = n ? `${n[1]} · ${n[0]}` : String(Math.round(tools[tool].size)); opVal.textContent = Math.round(tools[tool].op * 100) + '%'; };
   function openPop(el) {
     popName.textContent = BRUSHES[tool].name;
     sizeIn.value = toSlider(tool); opIn.value = Math.round(tools[tool].op * 100);
@@ -423,17 +432,19 @@ export function openDoodler(app) {
 function nib(t, { color, op }) {
   const c = color, a = Math.max(0.35, op).toFixed(2), line = 'rgba(0,0,0,0.16)';
   const body = (y) => `<rect x="12.5" y="${y}" width="19" height="${92 - y}" rx="5" fill="#fff" stroke="${line}"/>`;
-  const shapes = {
-    pen: `<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body(34)}`,
-    pencil: `<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body(34)}`,
-    // a short round felt tip in a little collar
-    marker: `<rect x="16.5" y="14" width="11" height="14" rx="5.5" fill="${c}" opacity="${a}"/><path d="M14 37 16.5 26h11l2.5 11z" fill="#fff" stroke="${line}"/>${body(34)}`,
+  const shapes = { // [drawing, its top edge]
+    pen: [`<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body(34)}`, 4],
+    pencil: [`<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body(34)}`, 7],
+    // a short square felt tip in a little collar
+    marker: [`<rect x="16.5" y="14" width="11" height="14" rx="1.2" fill="${c}" opacity="${a}"/><path d="M14 37 16.5 26h11l2.5 11z" fill="#fff" stroke="${line}"/>${body(34)}`, 14],
     // a bucket of paint with its handle up
-    fill: `<path d="M10.5 22C10.5 3 33.5 3 33.5 22" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-linecap="round"/><path d="M8.5 21h27l-3.2 72H11.7z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="21" rx="13.5" ry="4.2" fill="${c}" opacity="${a}"/><path d="M29.6 23v8.4a2.3 2.3 0 0 0 4.6 0V22z" fill="${c}" opacity="${a}"/>`,
+    fill: [`<path d="M10.5 22C10.5 3 33.5 3 33.5 22" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-linecap="round"/><path d="M8.5 21h27l-3.2 72H11.7z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="21" rx="13.5" ry="4.2" fill="${c}" opacity="${a}"/><path d="M29.6 23v8.4a2.3 2.3 0 0 0 4.6 0V22z" fill="${c}" opacity="${a}"/>`, 6.8],
     // a fountain-pen nib with a broad, cut tip: slit and breather hole
-    cal: `<path d="M13.5 39C13.5 29 17 20 19.6 11h4.8C27 20 30.5 29 30.5 39z" fill="${c}" opacity="${a}"/><path d="M22 13.5v12" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="22" cy="28" r="2.1" fill="#fff"/>${body(37)}`,
+    cal: [`<path d="M13.5 39C13.5 29 17 20 19.6 11h4.8C27 20 30.5 29 30.5 39z" fill="${c}" opacity="${a}"/><path d="M22 13.5v12" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="22" cy="28" r="2.1" fill="#fff"/>${body(37)}`, 11],
     // a classic pink rubber eraser, slanted top
-    eraser: `<path d="M11 19 15.5 9h13l4.5 10z" fill="#FFC6D1"/><rect x="11" y="19" width="22" height="74" fill="#FF9DB1"/>`,
+    eraser: [`<path d="M11 19 15.5 9h13l4.5 10z" fill="#FFC6D1"/><rect x="11" y="19" width="22" height="74" fill="#FF9DB1"/>`, 9],
   };
-  return `<svg viewBox="0 0 44 84" width="44" height="84" aria-hidden="true">${shapes[t]}</svg>`;
+  const [draw, top] = shapes[t];
+  // every tool's top edge lines up at the same height in the tray
+  return `<svg viewBox="0 0 44 84" width="44" height="84" aria-hidden="true"><g transform="translate(0 ${(6 - top).toFixed(1)})">${draw}</g></svg>`;
 }
