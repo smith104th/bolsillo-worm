@@ -301,10 +301,22 @@ canvas.doodle-pad { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px
 .dz-sw.on { box-shadow: 0 0 0 2.5px #fff, 0 0 0 4.5px var(--ink); }
 .dz-more { position: relative; display: block; background: conic-gradient(#FF3B30, #FF9500, #FFCC00, #34C759, #00C7BE, #007AFF, #AF52DE, #FF2D55, #FF3B30); }
 .dz-more::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #fff; pointer-events: none; }
-.dz-picker { width: 280px; }
+.dz-picker { width: 300px; }
+.dz-seg { display: flex; gap: 2px; margin: 10px 0 12px; padding: 2px; border-radius: 9px; background: #EEEEF0; }
+.dz-seg button { flex: 1; height: 28px; border-radius: 7px; font: 500 13px/28px var(--sans); color: var(--ink); }
+.dz-seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04); }
+.dz-grid { display: grid; grid-template-columns: repeat(12, 1fr); border-radius: 10px; overflow: hidden; touch-action: none; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.14); }
+.dz-grid span { aspect-ratio: 1; }
+.dz-grid span.on { position: relative; z-index: 1; box-shadow: inset 0 0 0 2.5px #fff, inset 0 0 0 3.5px rgba(0,0,0,0.3); }
+.dz-slide.dz-chan::before { top: 11px; height: 10px; border-radius: 5px; background: var(--track, #E5E5EA); }
+.dz-sliders .dz-field + .dz-field { margin-top: 2px; }
+.dz-hexrow { display: flex; align-items: center; gap: 6px; margin-top: 10px; font: 500 14px var(--sans); }
+.dz-hexrow > span:first-child { margin-right: auto; }
+.dz-hash { font: 500 15px var(--mono); color: var(--ink-2); }
+.dz-hex { width: 96px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: #F2F2F7; font: 500 16px var(--mono); text-transform: uppercase; color: var(--ink); }
 .dz-pick-head { display: flex; justify-content: space-between; align-items: center; }
 .dz-pick-sw { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.15); }
-.dz-svbox { position: relative; height: 150px; margin: 12px 0 6px; touch-action: none; cursor: crosshair; }
+.dz-svbox { position: relative; height: 160px; margin: 0 0 6px; touch-action: none; cursor: crosshair; }
 .dz-sv { display: block; width: 100%; height: 100%; border-radius: 12px; }
 .dz-sv-ring { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); pointer-events: none; }
 .dz-slide.dz-hue::before { top: 11px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); }

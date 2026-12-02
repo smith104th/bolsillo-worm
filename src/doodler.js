@@ -424,16 +424,39 @@ export function openDoodler(app) {
 
   // ── more colors: our own picker (Manu, Dec 2: the iPhone's own picker closed itself when you let
   // go, and its Spectrum tab misbehaved; the color row was redrawn under it, taking its input away).
-  // A square for saturation (across) and brightness (down), a rainbow slider for the hue.
-  const svCanvas = h('canvas.dz-sv'), svRing = h('div.dz-sv-ring'), pickSw = h('span.dz-pick-sw');
+  // Three tabs like Apple's: Grid (tap or drag across), Spectrum (a square for saturation across
+  // and brightness down, a rainbow slider for the hue), Sliders (red, green, blue and a hex field).
+  // Dragging changes the tool's color live; letting go keeps it in recents.
+  const TABS = ['Grid', 'Spectrum', 'Sliders'];
+  let pickTab = TABS.includes(store('doodlePickTab')) ? store('doodlePickTab') : 'Grid';
+  const pickSw = h('span.dz-pick-sw');
+  const pickColor = () => tools[tool === 'eraser' ? lastInk : tool].color.toLowerCase();
+  const applyColor = (c, commit) => { setColor(c, !commit); if (commit) keepRecent(c); pickSw.style.background = c; };
+  const seg = h('div.dz-seg', ...TABS.map((t) => h('button', { type: 'button', 'data-tab': t, onclick: () => showTab(t) }, t)));
+
+  // grid
+  const gridEl = h('div.dz-grid', ...GRID.flat().map((c) => h('span', { 'data-c': c, style: { background: c } })));
+  let gridDrag = false;
+  const gridAt = (e, commit) => {
+    const r = gridEl.getBoundingClientRect();
+    const col = clamp(Math.floor((e.clientX - r.left) / r.width * 12), 0, 11), row = clamp(Math.floor((e.clientY - r.top) / r.height * GRID.length), 0, GRID.length - 1);
+    const c = GRID[row][col];
+    markGrid(c); applyColor(c, commit);
+  };
+  const markGrid = (c) => { for (const el of gridEl.children) el.classList.toggle('on', el.dataset.c === c); };
+  gridEl.addEventListener('pointerdown', (e) => { try { gridEl.setPointerCapture(e.pointerId); } catch {} gridDrag = true; gridAt(e, false); });
+  gridEl.addEventListener('pointermove', (e) => { if (gridDrag) gridAt(e, false); });
+  const gridUp = (e) => { if (!gridDrag) return; gridDrag = false; gridAt(e, true); };
+  gridEl.addEventListener('pointerup', gridUp); gridEl.addEventListener('pointercancel', gridUp);
+
+  // spectrum
+  const svCanvas = h('canvas.dz-sv'), svRing = h('div.dz-sv-ring');
   const svBox = h('div.dz-svbox', svCanvas, svRing);
   const hueIn = h('input.dz-range', { type: 'range', min: 0, max: 359, step: 1, 'aria-label': 'Hue' });
-  const picker = h('div.dz-pop.dz-picker', { hidden: true },
-    h('div.dz-pick-head', h('span.dz-pop-name', 'Color'), pickSw), svBox, h('div.dz-slide.dz-hue', hueIn));
-  root.append(picker);
+  const specEl = h('div.dz-spec', svBox, h('div.dz-slide.dz-hue', hueIn));
   let hsv = [0, 1, 1], svDrag = false;
   function drawSV() {
-    const w = svBox.clientWidth || 248, hh = svBox.clientHeight || 150;
+    const w = svBox.clientWidth || 268, hh = svBox.clientHeight || 160;
     svCanvas.width = Math.round(w * dpr); svCanvas.height = Math.round(hh * dpr);
     const x = svCanvas.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.fillStyle = hsvHex(hsv[0], 1, 1); x.fillRect(0, 0, w, hh);
@@ -444,33 +467,79 @@ export function openDoodler(app) {
     placeRing();
   }
   function placeRing() {
-    const c = hsvHex(...hsv);
     svRing.style.left = (hsv[1] * 100) + '%'; svRing.style.top = ((1 - hsv[2]) * 100) + '%';
-    svRing.style.background = c; pickSw.style.background = c;
+    svRing.style.background = hsvHex(...hsv);
   }
-  const pickLive = (commit) => { const c = hsvHex(...hsv); placeRing(); setColor(c, !commit); if (commit) keepRecent(c); };
+  const specLive = (commit) => { placeRing(); applyColor(hsvHex(...hsv), commit); };
   const svAt = (e) => {
     const r = svBox.getBoundingClientRect();
     hsv[1] = clamp((e.clientX - r.left) / r.width, 0, 1); hsv[2] = 1 - clamp((e.clientY - r.top) / r.height, 0, 1);
-    pickLive(false);
+    specLive(false);
   };
   svBox.addEventListener('pointerdown', (e) => { try { svBox.setPointerCapture(e.pointerId); } catch {} svDrag = true; svAt(e); });
   svBox.addEventListener('pointermove', (e) => { if (svDrag) svAt(e); });
-  const svUp = () => { if (!svDrag) return; svDrag = false; pickLive(true); };
+  const svUp = () => { if (!svDrag) return; svDrag = false; specLive(true); };
   svBox.addEventListener('pointerup', svUp); svBox.addEventListener('pointercancel', svUp);
-  hueIn.addEventListener('input', () => { hsv[0] = +hueIn.value; drawSV(); pickLive(false); });
-  hueIn.addEventListener('change', () => pickLive(true));
+  hueIn.addEventListener('input', () => { hsv[0] = +hueIn.value; drawSV(); specLive(false); });
+  hueIn.addEventListener('change', () => specLive(true));
+
+  // sliders: red, green, blue (each track shows what that slider would give), and hex
+  const CH = ['Red', 'Green', 'Blue'];
+  const chIn = CH.map((n) => h('input.dz-range', { type: 'range', min: 0, max: 255, step: 1, 'aria-label': n }));
+  const chVal = CH.map(() => h('span.dz-val'));
+  const chSlide = chIn.map((i) => h('div.dz-slide.dz-chan', i));
+  const hexIn = h('input.dz-hex', { type: 'text', maxlength: 7, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Hex color' });
+  const slidersEl = h('div.dz-sliders',
+    ...CH.map((n, i) => h('div.dz-field', h('div.dz-label', h('span', n), chVal[i]), chSlide[i])),
+    h('label.dz-hexrow', h('span', 'Hex'), h('span.dz-hash', '#'), hexIn));
+  const rgbNow = () => chIn.map((i) => +i.value);
+  const rgbHex = (v) => '#' + v.map((n) => n.toString(16).padStart(2, '0')).join('');
+  function paintChannels(skipHex) {
+    const v = rgbNow();
+    chSlide.forEach((el, i) => {
+      const lo = v.slice(), hi = v.slice(); lo[i] = 0; hi[i] = 255;
+      el.style.setProperty('--track', `linear-gradient(90deg, ${rgbHex(lo)}, ${rgbHex(hi)})`);
+      chVal[i].textContent = String(v[i]);
+    });
+    if (!skipHex) hexIn.value = rgbHex(v).slice(1).toUpperCase();
+  }
+  chIn.forEach((i) => {
+    i.addEventListener('input', () => { paintChannels(); applyColor(rgbHex(rgbNow()), false); });
+    i.addEventListener('change', () => applyColor(rgbHex(rgbNow()), true));
+  });
+  const readHex = () => { const m = /^#?([0-9a-f]{6})$/i.exec(hexIn.value.trim()); return m ? '#' + m[1].toLowerCase() : null; };
+  hexIn.addEventListener('input', () => { const c = readHex(); if (c) { setChannels(c); paintChannels(true); applyColor(c, false); } });
+  hexIn.addEventListener('change', () => { const c = readHex(); if (c) applyColor(c, true); else paintChannels(); });
+  hexIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') hexIn.blur(); });
+  const setChannels = (c) => { const n = parseInt(c.slice(1), 16); [(n >> 16) & 255, (n >> 8) & 255, n & 255].forEach((v, i) => { chIn[i].value = v; }); };
+
+  const panes = { Grid: gridEl, Spectrum: specEl, Sliders: slidersEl };
+  const picker = h('div.dz-pop.dz-picker', { hidden: true },
+    h('div.dz-pick-head', h('span.dz-pop-name', 'Color'), pickSw), seg, gridEl, specEl, slidersEl);
+  root.append(picker);
+  function showTab(t) {
+    pickTab = t; store('doodlePickTab', t);
+    for (const b of seg.children) b.classList.toggle('on', b.dataset.tab === t);
+    for (const [k, el] of Object.entries(panes)) el.hidden = k !== t;
+    syncPicker();
+  }
+  // every tab starts from the tool's current color
+  function syncPicker() {
+    const c = pickColor();
+    pickSw.style.background = c;
+    if (pickTab === 'Grid') markGrid(c);
+    if (pickTab === 'Spectrum') { const v = hexHsv(c); if (v[1] > 0) hsv = v; else hsv = [hsv[0], v[1], v[2]]; hueIn.value = Math.round(hsv[0]); drawSV(); }
+    if (pickTab === 'Sliders') { setChannels(c); paintChannels(); }
+  }
   function openPicker(el) {
     pop.hidden = true;
-    hsv = hexHsv(tools[tool === 'eraser' ? lastInk : tool].color);
-    hueIn.value = Math.round(hsv[0]);
     picker.hidden = false;
+    showTab(pickTab);
     const pw = picker.offsetWidth, rw = root.clientWidth, br = el.getBoundingClientRect(), rr = root.getBoundingClientRect();
-    picker.style.left = clamp(br.left - rr.left + br.width / 2 - pw / 2, 12, rw - pw - 12) + 'px';
+    picker.style.left = clamp(br.left - rr.left + br.width / 2 - pw / 2, 10, rw - pw - 10) + 'px';
     picker.style.bottom = (tray.offsetHeight + 10) + 'px';
-    drawSV();
   }
-  function closePicker() { if (picker) picker.hidden = true; }
+  function closePicker() { if (picker) { picker.hidden = true; if (document.activeElement === hexIn) hexIn.blur(); } }
   // a squiggle with the tool, at the size it will come out at this zoom
   function drawPreview() {
     const cw = preview.clientWidth || 252, ch = preview.clientHeight || 72;
@@ -518,6 +587,18 @@ export function openDoodler(app) {
   requestAnimationFrame(measure);
   measure();
   if (!store('doodleHint')) { store('doodleHint', 1); setTimeout(() => toast('Two fingers to zoom and move around.'), 700); }
+}
+
+// Apple's color grid, more or less: a row of grays (white to black), then twelve hues from cyan
+// round to green, darkest shades at the top, palest at the bottom.
+const GRID_HUES = [195, 216, 258, 285, 335, 10, 24, 38, 47, 58, 70, 95];
+const GRID = [
+  Array.from({ length: 12 }, (_, i) => hsvHex(0, 0, 1 - i / 11)),
+  ...[0.16, 0.24, 0.33, 0.42, 0.5, 0.6, 0.7, 0.8, 0.9].map((l) => GRID_HUES.map((hh) => hslHex(hh, l > 0.75 ? 0.9 : 1, l))),
+];
+function hslHex(hh, s, l) {
+  const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + hh / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return '#' + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
 }
 
 // ── colors as hue (0..360), saturation and value (0..1)
