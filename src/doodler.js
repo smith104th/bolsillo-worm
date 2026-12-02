@@ -1,14 +1,19 @@
 // The doodler (Manu, Dec 2: "like Apple's Freeform"): full screen, a square board you can pinch to
 // zoom and drag with two fingers, one finger always draws. Tools sit in a tray at the bottom like
-// pens in a cup: tap one to pick it, tap it again for its size and opacity. Each tool keeps its own
+// pens in a cup: Pen, Pencil, Marker, Fill (tap inside a shape), Calligraphy, Eraser. Tap one to
+// pick it, tap it again for its size and opacity. Each tool keeps its own
 // color, size and opacity. Six primary inks plus any color from the phone's own picker (the last
 // few you made stay in the row). Undo, redo and clear. Whatever you were drawing waits for you
 // if you close it, until you drop it in.
 import { h, clamp, store } from './util.js';
 import { sheet, icon, toast } from './ui.js';
-import { BRUSHES, paintStroke, paintStrokes, packStroke } from './ink.js';
+import { BRUSHES, paintStroke, paintStrokes, packStroke, packPoints } from './ink.js';
+import { fillOutlines } from './fill.js';
 
-const TOOLS = ['pen', 'pencil', 'marker', 'hl', 'wc', 'cal', 'eraser'];
+// Watercolor and Highlighter were in the first version; Manu swapped the brush for the bucket, and a
+// see-through Marker does what the Highlighter did (ink.js keeps drawing doodles made with them).
+const TOOLS = ['pen', 'pencil', 'marker', 'fill', 'cal', 'eraser'];
+const STROKE_B = ['pen', 'pencil', 'cal'];
 export const INKS = ['#0B0B0C', '#FF2D55', '#FF9EC2', '#2F7BFF', '#34C759', '#FF9A3C'];
 const MAX_ZOOM = 6;
 const LIMIT = 185000; // the server takes up to 200 KB for one thing
@@ -117,7 +122,7 @@ export function openDoodler(app) {
   // ── drawing and gestures
   const ptrs = new Map();
   let mode = null; // 'draw' | 'pinch' | 'wait' (fingers still down after a pinch)
-  let cur = null, pinch = null, rect = null;
+  let cur = null, pinch = null, rect = null, tap = null;
   const local = (e) => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
   const toBoard = (q) => [clamp((q.x - view.ox) / k(), -300, 1300), clamp((q.y - view.oy) / k(), -300, 1300)];
 
@@ -126,7 +131,7 @@ export function openDoodler(app) {
     const t = tools[tool], q = local(e), [bx, by] = toBoard(q);
     const pen = e.pointerType === 'pen' && e.pressure > 0;
     cur = {
-      live: 1, id: e.pointerId, e: tool === 'eraser' ? 1 : undefined, b: ['pen', 'pencil', 'hl', 'wc', 'cal'].includes(tool) ? tool : undefined,
+      live: 1, id: e.pointerId, e: tool === 'eraser' ? 1 : undefined, b: STROKE_B.includes(tool) ? tool : undefined,
       c: tool === 'eraser' ? '#FFFFFF' : t.color, w: t.size, o: t.op, p: [bx, by], r: BRUSHES[tool].pressure ? [pen ? e.pressure : 0.6] : null,
       sx: q.x, sy: q.y, lx: q.x, ly: q.y, lt: e.timeStamp, pr: 0.6, born: performance.now(), pen,
     };
@@ -173,15 +178,31 @@ export function openDoodler(app) {
       const q = local(e), [bx, by] = toBoard(q), n = c.p.length;
       if (Math.hypot(bx - c.p[n - 2], by - c.p[n - 1]) * k() > 0.6) { c.p.push(bx, by); if (c.r) c.r.push(c.r[c.r.length - 1]); }
     }
-    const st = packStroke(c, 0.45 / k());
+    commit(packStroke(c, 0.45 / k()), !c.e);
+    drawLive();
+  }
+  function commit(st, paint) {
     const next = strokes.concat([st]);
     if (JSON.stringify(next).length > LIMIT) {
       toast('This doodle is full. Drop it in, or undo a few strokes.');
-      drawLive(); renderInk(); return;
+      renderInk(); return false;
     }
     past.push(strokes); strokes = next; future = [];
-    if (!c.e) { ix.save(); setT(ix); clipBoard(ix); paintStroke(ix, st); ix.restore(); }
-    drawLive(); updateHist(); saveDraft();
+    if (paint) { ix.save(); setT(ix); clipBoard(ix); paintStroke(ix, st); ix.restore(); }
+    updateHist(); saveDraft();
+    return true;
+  }
+  // the bucket: fill the area you tapped (finer when zoomed in)
+  function fillAt(q) {
+    const [bx, by] = toBoard(q);
+    const found = fillOutlines(strokes, bx, by, view.s >= 2.5 ? 1600 : 1000);
+    if (!found) return;
+    const { loops, under } = found;
+    const t = tools.fill, st = { c: t.color, b: 'fill' };
+    if (t.op < 0.995) st.o = Math.round(t.op * 100) / 100;
+    if (under) st.u = 1;
+    st.q = packPoints(loops.flat()); st.l = loops.map((l) => l.length / 2); st.p = [];
+    commit(st, true);
   }
   function cancelStroke() {
     const wasEraser = cur?.e; cur = null; drawLive();
@@ -195,7 +216,7 @@ export function openDoodler(app) {
       // a second finger right after the first means a pinch, not a line; later on, the line is kept
       if (performance.now() - cur.born < 280 || cur.p.length < 16) cancelStroke(); else endStroke(null);
     }
-    mode = 'pinch';
+    tap = null; mode = 'pinch';
     const { c, d } = two();
     pinch = { s0: view.s, ox0: view.ox, oy0: view.oy, c0: c, d0: d };
   }
@@ -216,7 +237,10 @@ export function openDoodler(app) {
     rect = stage.getBoundingClientRect();
     try { stage.setPointerCapture(e.pointerId); } catch {}
     ptrs.set(e.pointerId, local(e));
-    if (ptrs.size === 1 && !mode) startStroke(e);
+    if (ptrs.size === 1 && !mode) {
+      if (tool === 'fill') { mode = 'fill'; const q = local(e); tap = { id: e.pointerId, x: q.x, y: q.y, at: performance.now() }; }
+      else startStroke(e);
+    }
     else if (ptrs.size === 2 && mode !== 'pinch') startPinch();
   });
   stage.addEventListener('pointermove', (e) => {
@@ -228,12 +252,14 @@ export function openDoodler(app) {
       for (const ev of evs.length ? evs : [e]) moved = addPoint(ev) || moved;
       if (moved) drawLive();
     } else if (mode === 'pinch' && ptrs.size >= 2) movePinch();
+    else if (mode === 'fill' && tap && e.pointerId === tap.id) { const q = local(e); if (Math.hypot(q.x - tap.x, q.y - tap.y) > 12) tap = null; }
   });
   const up = (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
     if (mode === 'draw' && cur && e.pointerId === cur.id) { if (e.type === 'pointercancel') cancelStroke(); else endStroke(e); }
     else if (mode === 'pinch' && ptrs.size < 2) endPinch();
+    else if (mode === 'fill') { const t = tap; tap = null; mode = ptrs.size ? 'wait' : null; if (t && e.type === 'pointerup' && t.id === e.pointerId) fillAt(t); }
     if (!ptrs.size) mode = null;
   };
   stage.addEventListener('pointerup', up);
@@ -311,9 +337,10 @@ export function openDoodler(app) {
   const opIn = h('input.dz-range', { type: 'range', min: 5, max: 100, step: 1 });
   const sizeVal = h('span.dz-val'), opVal = h('span.dz-val'), popName = h('span.dz-pop-name');
   const opRow = h('div.dz-field', h('div.dz-label', h('span', 'Opacity'), opVal), opIn);
-  pop.append(popName, preview, h('div.dz-field', h('div.dz-label', h('span', 'Size'), sizeVal), sizeIn), opRow);
+  const sizeRow = h('div.dz-field', h('div.dz-label', h('span', 'Size'), sizeVal), sizeIn);
+  pop.append(popName, preview, sizeRow, opRow);
   // the size slider eases in, so the small sizes get most of its length
-  const toSlider = (t) => { const b = BRUSHES[t]; return Math.round(Math.sqrt((tools[t].size - b.min) / (b.max - b.min)) * 1000); };
+  const toSlider = (t) => { const b = BRUSHES[t]; if (b.max <= b.min) return 0; return Math.round(Math.sqrt((tools[t].size - b.min) / (b.max - b.min)) * 1000); };
   const fromSlider = (t, v) => { const b = BRUSHES[t]; return Math.round((b.min + (b.max - b.min) * Math.pow(v / 1000, 2)) * 2) / 2; };
   sizeIn.addEventListener('input', () => { tools[tool].size = fromSlider(tool, +sizeIn.value); popLabels(); drawPreview(); });
   opIn.addEventListener('input', () => { tools[tool].op = +opIn.value / 100; popLabels(); drawPreview(); nibs[tool].innerHTML = nib(tool, tools[tool]); });
@@ -322,7 +349,7 @@ export function openDoodler(app) {
   function openPop(el) {
     popName.textContent = BRUSHES[tool].name;
     sizeIn.value = toSlider(tool); opIn.value = Math.round(tools[tool].op * 100);
-    opRow.hidden = tool === 'eraser';
+    opRow.hidden = tool === 'eraser'; sizeRow.hidden = tool === 'fill';
     popLabels();
     pop.hidden = false;
     const pw = pop.offsetWidth, rw = root.clientWidth, br = el.getBoundingClientRect(), rr = root.getBoundingClientRect();
@@ -343,6 +370,12 @@ export function openDoodler(app) {
       x.fillStyle = '#E5E5EA'; x.beginPath(); x.arc(cw / 2, ch / 2, Math.max(2, r), 0, Math.PI * 2); x.fill();
       return;
     }
+    if (tool === 'fill') { // a swatch of the fill
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      x.globalAlpha = t.op; x.fillStyle = t.color;
+      x.beginPath(); x.roundRect ? x.roundRect(cw / 2 - 70, 8, 140, ch - 16, 16) : x.rect(cw / 2 - 70, 8, 140, ch - 16); x.fill();
+      return;
+    }
     const scale = Math.min(kk, (ch - 12) / Math.max(1, t.size * 1.15));
     const spanW = (cw - 28) / scale, cy = ch / 2 / scale;
     const p = [], r = [];
@@ -352,7 +385,7 @@ export function openDoodler(app) {
       r.push(0.45 + 0.5 * Math.sin(f * Math.PI));
     }
     x.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
-    const st = { live: 1, b: ['pen', 'pencil', 'hl', 'wc', 'cal'].includes(tool) ? tool : undefined, c: t.color, w: t.size, o: t.op, p, r };
+    const st = { live: 1, b: STROKE_B.includes(tool) ? tool : undefined, c: t.color, w: t.size, o: t.op, p, r };
     paintStroke(x, st);
   }
 
@@ -374,18 +407,18 @@ export function openDoodler(app) {
   if (!store('doodleHint')) { store('doodleHint', 1); setTimeout(() => toast('Two fingers to zoom and move around.'), 700); }
 }
 
-// ── the tools as little pens standing in the tray (SVG, 44 × 84; the tip is at the top)
+// ── the tools standing in the tray: flat and minimal (Manu, Dec 2), white bodies, the tip in the
+// tool's color (SVG, 44 × 84; the tip is at the top, the tray hides the bottom)
 function nib(t, { color, op }) {
-  const c = color, body = '#FFFFFF', edge = 'rgba(0,0,0,0.14)', metal = '#D1D1D6', band = (y = 52) => `<rect x="9" y="${y}" width="26" height="8" fill="${c}" opacity="${t === 'hl' ? 0.55 : Math.max(0.35, op)}"/>`;
-  const shell = (x0, x1, y0) => `<path d="M${x0} 84V${y0 + 4}q0-4 4-4h${x1 - x0 - 8}q4 0 4 4V84" fill="${body}" stroke="${edge}"/>`;
+  const c = color, a = Math.max(0.35, op).toFixed(2), line = 'rgba(0,0,0,0.16)';
+  const body = `<rect x="12.5" y="34" width="19" height="60" rx="5" fill="#fff" stroke="${line}"/>`;
   const shapes = {
-    pen: `${shell(10, 34, 34)}<path d="M11 36 17 16h10l6 20z" fill="${metal}" stroke="${edge}"/><rect x="20" y="5" width="4" height="12" rx="1.5" fill="${c}"/>${band()}`,
-    pencil: `${shell(10, 34, 34)}<path d="M10.5 36 22 4l11.5 32z" fill="#EFD5A6" stroke="${edge}"/><path d="M18.4 14 22 4l3.6 10z" fill="${c}"/>${band()}`,
-    marker: `${shell(8, 36, 36)}<path d="M10 38 14 22h16l4 16z" fill="${metal}" stroke="${edge}"/><rect x="15" y="9" width="14" height="15" rx="6" fill="${c}"/>${band(54)}`,
-    hl: `${shell(7, 37, 36)}<path d="M9 38 12 24h20l3 14z" fill="${metal}" stroke="${edge}"/><path d="M13 25V14l18-6v17z" fill="${c}" opacity="0.85"/>${band(54)}`,
-    wc: `<path d="M17 84V44h10v40z" fill="#E9CFA0" stroke="${edge}"/><rect x="15" y="27" width="14" height="18" rx="2" fill="${metal}" stroke="${edge}"/><path d="M15.5 28C14 20 18 10 22 2c4 8 8 18 6.5 26z" fill="${c}"/>`,
-    cal: `${shell(11, 33, 40)}<path d="M12.5 42 15 24 22 4l7 20 2.5 18z" fill="${metal}" stroke="${edge}"/><path d="M22 9v15" stroke="#6E6E73" stroke-width="1.2"/><circle cx="22" cy="26" r="1.8" fill="#6E6E73"/>${band(56)}`,
-    eraser: `${shell(9, 35, 34)}<rect x="10" y="8" width="24" height="28" rx="6" fill="#FFB8C6" stroke="${edge}"/>`,
+    pen: `<path d="M14.5 37 19.5 14h5l5 23z" fill="#fff" stroke="${line}"/><rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/>${body}`,
+    pencil: `<path d="M13.5 37 22 7l8.5 30z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>${body}`,
+    marker: `<rect x="15.5" y="8" width="13" height="32" rx="6.5" fill="${c}" opacity="${a}"/>${body}`,
+    fill: `<path d="M11 33c0-15 22-15 22 0" fill="none" stroke="#C7C7CC" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 33h25l-3 60h-19z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="33" rx="12.5" ry="3.6" fill="${c}" opacity="${a}"/><path d="M30.5 34.5v6.5a2 2 0 0 0 4 0v-7z" fill="${c}" opacity="${a}"/>`,
+    cal: `<path d="M15.5 40V17l13-9v32z" fill="${c}" opacity="${a}"/>${body}`,
+    eraser: `<rect x="14" y="9" width="16" height="31" rx="5" fill="#E5E5EA"/>${body}`,
   };
   return `<svg viewBox="0 0 44 84" width="44" height="84" aria-hidden="true">${shapes[t]}</svg>`;
 }

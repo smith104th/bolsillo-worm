@@ -425,7 +425,8 @@ let layer = null;
 export function renderStrokes(x, strokes, size, progress = 1) {
   x.save();
   x.beginPath(); x.rect(0, 0, size, size); x.clip();
-  if (strokes.some((s) => s.e)) {
+  // erasers and fills under the ink need the doodle on its own layer (not the tile or page beneath)
+  if (strokes.some((s) => s.e || s.u)) {
     const m = x.getTransform ? x.getTransform() : { a: 1, b: 0 };
     const px = Math.max(1, Math.ceil(size * (Math.hypot(m.a, m.b) || 1)));
     layer = layer || document.createElement('canvas');

@@ -3,7 +3,8 @@
 // the context (renderStrokes in draw.js for tiles, the shelf and the zine; doodler.js for the editor).
 //
 // A stroke: { c: color, w: width (board units), p: [x,y,x,y,…], e?: 1 eraser,
-//   b?: brush ('pen' | 'pencil' | 'hl' | 'wc' | 'cal'; none = marker, the original look),
+//   b?: brush ('pen' | 'pencil' | 'cal' | 'fill', and 'hl' / 'wc' from Dec 2's first try; none = marker, the original look),
+//   l?: for a fill, how many points each outline has (q holds them all), u?: 1 a fill painted under the ink,
 //   o?: opacity 0..1 (none = 1), q?: points packed as text, z?: pressure per point packed as text }
 // New strokes keep their points in q (a sixth of the size of a number list; the server takes up to
 // 200 KB per thing) and carry p: [] so an app that hasn't updated yet draws nothing instead of failing.
@@ -12,10 +13,12 @@ import { getStroke } from 'perfect-freehand';
 export const BRUSHES = {
   pen: { name: 'Pen', min: 1.5, max: 40, size: 9, op: 1, pressure: true },
   pencil: { name: 'Pencil', min: 1.5, max: 30, size: 6, op: 0.9, pressure: true },
-  marker: { name: 'Marker', min: 3, max: 60, size: 14, op: 1 },
+  marker: { name: 'Marker', min: 3, max: 100, size: 14, op: 1 },
+  fill: { name: 'Fill', min: 1, max: 1, size: 1, op: 1 },
+  cal: { name: 'Calligraphy', min: 6, max: 90, size: 26, op: 1 },
+  // no longer in the tray (Manu, Dec 2), still drawn for doodles made while they were
   hl: { name: 'Highlighter', min: 12, max: 100, size: 42, op: 0.4 },
   wc: { name: 'Watercolor', min: 12, max: 180, size: 60, op: 0.85, pressure: true },
-  cal: { name: 'Calligraphy', min: 6, max: 90, size: 26, op: 1 },
   eraser: { name: 'Eraser', min: 12, max: 200, size: 56, op: 1 },
 };
 
@@ -63,7 +66,9 @@ export function points(s) {
   }
   return d;
 }
-export const pointCount = (s) => points(s).p.length / 2;
+// a fill counts as a few points, so a doodle playing back drops it in quickly, whole
+const FILL_N = 8;
+export const pointCount = (s) => (s.b === 'fill' ? FILL_N : points(s).p.length / 2);
 
 // Fewer points, same line: Ramer–Douglas–Peucker, with pressure as a third dimension so a
 // line that only swells and thins keeps the points where it does.
@@ -139,12 +144,24 @@ function fillOutline(x, o) {
 export function paintStroke(x, s, n) {
   const { p, r } = points(s);
   const total = p.length / 2; if (!total) return;
+  if (s.b === 'fill') { if (n != null && n < FILL_N) return; n = total; } // all at once
   n = n == null ? total : Math.min(total, n); if (n < 1) return;
   x.save();
-  x.globalAlpha = s.e ? 1 : (s.o ?? 1);
-  x.globalCompositeOperation = s.e ? 'destination-out' : s.b === 'hl' ? 'multiply' : 'source-over';
+  const op = s.e ? 1 : (s.o ?? 1);
+  x.globalAlpha = op;
+  // a see-through marker (or the old highlighter) lets dark lines underneath stay dark
+  x.globalCompositeOperation = s.e ? 'destination-out' : s.u ? 'destination-over'
+    : s.b === 'hl' || (!s.b && op < 1) ? 'multiply' : 'source-over';
   const b = s.e ? null : s.b;
-  if (b === 'pen' || b === 'pencil') {
+  if (b === 'fill') {
+    x.fillStyle = s.c; x.beginPath();
+    let k = 0;
+    for (const len of s.l || [total]) {
+      for (let i = 0; i < len && k < total; i++, k++) i ? x.lineTo(p[k * 2], p[k * 2 + 1]) : x.moveTo(p[k * 2], p[k * 2 + 1]);
+      x.closePath();
+    }
+    x.fill('evenodd');
+  } else if (b === 'pen' || b === 'pencil') {
     const o = outline(s, n, 'f', () => freehand(p, r, n, s.w, PF[b]));
     x.fillStyle = b === 'pencil' ? (grainPattern(x, s.c) || s.c) : s.c;
     fillOutline(x, o);
