@@ -1,6 +1,6 @@
 // The doodler (Manu, Dec 2: "like Apple's Freeform"): full screen, a square board you can pinch to
 // zoom and drag with two fingers, one finger always draws. Tools sit in a tray at the bottom like
-// pens in a cup: Pen, Pencil, Marker, Fill (tap inside a shape), Calligraphy, Eraser. Tap one to
+// pens in a cup: Marker, Pen, Pencil, Fill (tap inside a shape), Calligraphy, Eraser. Tap one to
 // pick it, tap it again for its size and opacity. Each tool keeps its own
 // color, size and opacity. Six primary inks plus any color from the phone's own picker (the last
 // few you made stay in the row). Undo, redo and clear. Whatever you were drawing waits for you
@@ -14,7 +14,7 @@ import { fillOutlines } from './fill.js';
 
 // Watercolor and Highlighter were in the first version; Manu swapped the brush for the bucket, and a
 // see-through Marker does what the Highlighter did (ink.js keeps drawing doodles made with them).
-const TOOLS = ['pen', 'pencil', 'marker', 'fill', 'cal', 'eraser'];
+const TOOLS = ['marker', 'pen', 'pencil', 'fill', 'cal', 'eraser'];
 const STROKE_B = ['pen', 'pencil', 'cal'];
 // three sizes on every slider, easy to hit again. Marker and Eraser keep the first doodler's
 // Fine / Marker / Fat (Manu: "a nod to the past doodles")
