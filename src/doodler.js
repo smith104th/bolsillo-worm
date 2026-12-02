@@ -482,7 +482,8 @@ function nib(t, { color, op }) {
     pen: [`<rect x="20.6" y="4" width="2.8" height="11" rx="1.4" fill="${c}" opacity="${a}"/><path d="M12.5 93V40c0-3 .8-4.6 2.2-6.3L19.5 14h5l4.8 19.7c1.4 1.7 2.2 3.3 2.2 6.3v53z" fill="#fff" stroke="${line}"/>`, 4],
     pencil: [`<path d="M12.5 93V40c0-3 .6-4.5 1.6-6.2L22 7l7.9 26.8c1 1.7 1.6 3.2 1.6 6.2v53z" fill="#fff" stroke="${line}"/><path d="M19.3 16.5 22 7l2.7 9.5z" fill="${c}" opacity="${a}"/>`, 7],
     // a short square felt tip in a little collar
-    marker: [`<rect x="16.5" y="14" width="11" height="14" rx="1.2" fill="${c}" opacity="${a}"/><path d="M14 37 16.5 26h11l2.5 11z" fill="#fff" stroke="${line}"/>${body(34)}`, 14],
+    // one outline for collar and body (no line between), the tip over the collar's top edge
+    marker: [`<path d="M12.5 93V40c0-3 .6-4.4 1.6-5.6L16.5 26h11l2.4 8.4c1 1.2 1.6 2.6 1.6 5.6v53z" fill="#fff" stroke="${line}"/><rect x="16.5" y="14" width="11" height="14" rx="1.2" fill="#fff"/><rect x="16.5" y="14" width="11" height="14" rx="1.2" fill="${c}" opacity="${a}"/>`, 14],
     // a bucket of paint with its handle up
     fill: [`<path d="M10.5 22C10.5 3 33.5 3 33.5 22" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-linecap="round"/><path d="M8.5 21h27l-3.2 72H11.7z" fill="#fff" stroke="${line}"/><ellipse cx="22" cy="21" rx="13.5" ry="4.2" fill="${c}" opacity="${a}"/><path d="M29.6 23v8.4a2.3 2.3 0 0 0 4.6 0V22z" fill="${c}" opacity="${a}"/>`, 6.8],
     // a fountain-pen nib with a broad, cut tip: slit and breather hole
