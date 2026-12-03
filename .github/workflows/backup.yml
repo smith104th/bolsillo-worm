@@ -4,7 +4,9 @@ name: Backup
 # The daily connection also counts as activity, so the free Supabase project never pauses.
 # How to restore: supabase/BACKUPS.md
 on:
-  schedule: [{ cron: '23 7 * * *' }]   # 04:23 in Buenos Aires
+  # 04:23 and 16:23 in Buenos Aires. GitHub starts scheduled jobs hours late and sometimes not at all
+  # (no backup for Dec 1, 2026), so a second slot catches a skipped day. Same day = same file, overwritten.
+  schedule: [{ cron: '23 7 * * *' }, { cron: '23 19 * * *' }]
   workflow_dispatch:
   push: { branches: [main], paths: ['.github/workflows/backup.yml'] }
 permissions: { contents: read, actions: write }
