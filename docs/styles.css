@@ -846,17 +846,14 @@ body.dark .hp-title, body.dark .hp-count { color: #fff; }
 .hp-dock > * { pointer-events: auto; }
 .hp-bar { flex: 0 0 auto; width: auto; gap: 2px; }
 .hp-bar .tab { flex: 0 0 72px; width: 72px; }
-/* step through what's built: ‹ piece name, n of N › above the dock */
-.hp-step { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 10px + 64px + 10px); display: flex; align-items: center; gap: 2px; height: 48px; box-sizing: border-box; padding: 3px; border-radius: 24px; width: min(300px, calc(100% - 60px)); }
-.hp-step[hidden] { display: none; }
-.hp-step-btn { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: inherit; touch-action: manipulation; transition: background 0.2s, opacity 0.2s; }
-.hp-step-btn svg { width: 22px; height: 22px; }
-.hp-step-btn:active { background: rgba(0,0,0,0.08); }
-body.dark .hp-step-btn:active { background: rgba(255,255,255,0.14); }
-.hp-step-btn:disabled { opacity: 0.28; }
-.hp-step-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
-.hp-step-name { max-width: 100%; font: 600 13px/1.1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hp-step-num { font: 600 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.62; }
+/* step through what's built: a plain arrow either side of the house */
+.hp-arrow { position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; display: grid; place-items: center; color: #000; touch-action: manipulation; transition: opacity 0.15s; }
+.hp-arrow[hidden] { display: none; }
+.hp-arrow:active { opacity: 0.4; }
+.hp-arrow svg { width: 30px; height: 30px; stroke-width: 2.2; }
+.hp-arrow-l { left: 8px; }
+.hp-arrow-r { right: 8px; }
+body.dark .hp-arrow { color: #fff; }
 .hp-veil { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font: 600 12px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); pointer-events: none; transition: opacity 0.6s; }
 .hp-veil.gone { opacity: 0; }
 

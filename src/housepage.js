@@ -40,10 +40,8 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
 
   // ── step through what's built, one piece at a time (at = null: showing everything built so far)
   let at = null;
-  const stepName = h('span.hp-step-name'), stepNum = h('span.hp-step-num');
-  const prevBtn = h('button.hp-step-btn', { type: 'button', 'aria-label': 'Previous piece', onclick: () => step(-1) }, svgEl(ICONS.prev));
-  const nextBtn = h('button.hp-step-btn', { type: 'button', 'aria-label': 'Next piece', onclick: () => step(1) }, svgEl(ICONS.next));
-  const stepper = h('div.hp-step.glass', { hidden: true }, prevBtn, h('div.hp-step-mid', stepName, stepNum), nextBtn);
+  const prevBtn = h('button.hp-arrow.hp-arrow-l', { type: 'button', 'aria-label': 'Previous piece', onclick: () => step(-1) }, svgEl(ICONS.prev));
+  const nextBtn = h('button.hp-arrow.hp-arrow-r', { type: 'button', 'aria-label': 'Next piece', onclick: () => step(1) }, svgEl(ICONS.next));
 
   function step(d) {
     const n = piecesNow();
@@ -60,20 +58,15 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
     view?.setBuilt(piecesNow(), { keepCamera: true });
   }
 
-  root.replaceChildren(stage, h('header.hp-head', h('h1.hp-title', 'Garden & House'), count), stepper, dock, veil);
+  root.replaceChildren(stage, h('header.hp-head', h('h1.hp-title', 'Garden & House'), count), prevBtn, nextBtn, dock, veil);
 
   function label() {
     const n = piecesNow();
     count.textContent = finished || n >= TOTAL ? `Finished · ${TOTAL} pieces` : `${n} of ${TOTAL} pieces`;
     dot.hidden = !(st && !st.answered_today && st.next);
-    stepper.hidden = !view || finished || n < 2;
-    if (!stepper.hidden) {
-      const k = Math.min(at ?? n, n);
-      stepName.textContent = view.pieces[k - 1]?.name || '';
-      stepNum.textContent = `${k} of ${n}`;
-      prevBtn.disabled = k <= 1;
-      nextBtn.disabled = k >= n;
-    }
+    const off = !view || finished || n < 2, k = Math.min(at ?? n, n);
+    prevBtn.hidden = off || k <= 1;
+    nextBtn.hidden = off || k >= n;
   }
 
   function setFinished(on) {

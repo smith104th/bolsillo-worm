@@ -1,8 +1,8 @@
 // Bolsillo Worm service worker: keeps the pocket working offline and delivers buzzes.
-const VERSION = 'b5b5e048';
+const VERSION = '2e16fdb6';
 const CACHE = `bw-${VERSION}`;
 const SHELL = [
-  './', './index.html', `./app.js?v=${VERSION}`, './styles.css?v=232711b6', './manifest.webmanifest',
+  './', './index.html', `./app.js?v=${VERSION}`, './styles.css?v=760a8743', './manifest.webmanifest',
   './fonts/geist.woff2', './fonts/geist-mono.woff2',
   './icons/icon-192.png', './icons/badge-96.png', './design/deck.json?v=dd9b4510', './art/deck.json?v=ce88fe5e', './letters/words.json?v=b3c255e1',
 ];
