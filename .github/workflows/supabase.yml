@@ -48,8 +48,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null && psql --version
       - name: Apply new migrations
         run: bash supabase/migrate.sh
+      # Pinned to the version that last deployed fine (Nov 26, 2026), so a new CLI release can't break a deploy
+      # by surprise (3.x changed the local config format on Dec 1). Move it on deliberately.
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.4.0 }
       - name: Give the functions their R2 keys and the database connection
         run: |
           # single quotes so characters in the password are taken literally

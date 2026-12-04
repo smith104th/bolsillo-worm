@@ -48,8 +48,10 @@ jobs:
           ls -la ./*.gz; echo "DAY=$day" >> "$GITHUB_ENV"
           aws s3 ls "s3://$BUCKET/media/" --recursive --endpoint-url "$ep" | awk '{print $4}' | sort > r2-media.txt
           echo "$(wc -l < r2-media.txt) files under media/ in R2"
+      # Pinned: CLI 3.4+ writes supabase/config.jsonc instead of config.toml, which broke this job on Dec 4, 2026.
+      # 3.1.0 is the version that passed on Nov 15. Move it on deliberately, checking `supabase init` first.
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.1.0 }
       - name: Throwaway Supabase database (same Postgres major as live)
         run: |
           set -euo pipefail
