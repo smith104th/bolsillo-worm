@@ -105,6 +105,22 @@ await as(U.A, 'select wh_daily($1, null, $2, $3, $4)', [today, 'data:image/jpeg;
 aDay = (await as(U.A, 'select * from wh_dailies(10)'))[0];
 assert.ok(aDay.their_photo); assert.equal(aDay.their_thumb, 'thumbB');
 await fails(U.A, 'select wh_daily($1, $2)', ['2001-01-01', 'old'], /bad_day/);
+// Filling in missed days (Dec 4): answers go back to the day the pocket was dug, photos don't
+{
+  const ago = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  await fails(U.A, 'select wh_daily($1, $2)', [ago(9), 'too early'], /bad_day/);
+  await db.query(`update holes set created_at = now() - interval '20 days'`);
+  await fails(U.A, 'select wh_daily($1, $2)', [ago(30), 'before the pocket'], /bad_day/);
+  await fails(U.A, 'select wh_daily($1, null, $2, $3, $4)', [ago(9), 'data:image/jpeg;base64,AAAA', 'image/jpeg', 't'], /bad_day/);
+  await as(U.A, 'select wh_daily($1, $2)', [ago(9), 'late but here']);
+  const [{ wh_daily: late }] = await as(U.B, 'select wh_daily($1, $2)', [ago(9), 'me too']);
+  assert.equal(late.both, true);
+  const back = (await as(U.A, 'select day::text, my_answer, their_answer from wh_dailies(400)')).find((r) => r.day === ago(9));
+  assert.equal(back.my_answer, 'late but here'); assert.equal(back.their_answer, 'me too');
+  await db.query(`delete from events where kind = 'daily' and payload->>'day' = '${ago(9)}'`);
+  await db.query(`delete from dailies where day = '${ago(9)}'`);
+  await db.query(`update holes set created_at = now()`);
+}
 const dailyEvents = await as(U.A, `select * from events where kind = 'daily' order by id`);
 assert.equal(dailyEvents.length, 4);
 assert.equal(dailyEvents[3].payload.both, true);

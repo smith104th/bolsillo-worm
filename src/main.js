@@ -1,6 +1,6 @@
 // Bolsillo Worm: carry each other.
 import { CONFIG } from './config.js';
-import { h, $, store, hoursSince, clamp, timeIn, hourIn, dayIn, hash, isIOS, isStandalone, rand, sleep } from './util.js';
+import { h, $, store, hoursSince, clamp, timeIn, hourIn, dayIn, hash, isIOS, isStandalone, rand, sleep, prettyDay } from './util.js';
 import { Pocket } from './pocket.js';
 import { cmFor } from './worm.js';
 import { ITEM_KINDS, FOODS, foodName, TRINKETS, weatherKind, weatherWord, skyFor, KISS_EMOJI, KISS_NAMES, REACTIONS, mixHex } from './draw.js';
@@ -822,6 +822,11 @@ function react(ev, fromThem) {
       break;
     }
     case 'daily':
+      if (p.day && p.day < app.today()) { // a missed day filled in from Soil (Dec 4)
+        toast(p.both ? `${prettyDay(p.day)}: both answers are up in Soil.` : `${name} filled in ${prettyDay(p.day)}. Answer it too and it comes up.`, { icon: 'today' });
+        app.dailyChanged();
+        break;
+      }
       toast(p.both ? `Today's ${p.part === 'photo' ? 'photos are' : 'answers are'} up. Go look.` : `${name} ${p.part === 'photo' ? 'posted today\'s photo' : 'answered today\'s question'}. Yours unlocks it.`, { icon: 'today' });
       app.dailyChanged();
       break;

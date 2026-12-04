@@ -56,6 +56,9 @@ function compose(kind: string, me: any, extra: any = {}) {
     case "ring":    return { title: `${n} is in the pocket right now`, body: "Come say hi. The hole is open." };
     case "feed":    return { title: `${n} fed you`, body: extra.food ? `${extra.food[0].toUpperCase()}${extra.food.slice(1)}. Ñam.` : "A little crumb. Ñam." };
     case "daily":
+      // a missed day filled in from Soil (Dec 4); extra.late is the day, e.g. "Fri, Nov 28"
+      if (extra.late && extra.both) return { title: `${extra.late}: both answers are up`, body: `${n} filled in that day too. Go see.` };
+      if (extra.late) return { title: `${n} filled in ${extra.late}`, body: "Answer that day too and it comes up." };
       if (extra.both) return { title: `Today's ${extra.part === "photo" ? "photos are" : "answers are"} up`, body: `Go see what ${n} ${extra.part === "photo" ? "saw" : "said"}.` };
       return { title: extra.part === "photo" ? `${n} took today's photo` : `${n} answered today's question`, body: "It's buried until you do yours." };
     case "reunion": return { title: `${n} set the countdown`, body: extra.note ? `Same pocket: ${extra.note}` : "Same pocket soon." };
@@ -102,7 +105,7 @@ Deno.serve(async (req) => {
     if (!them?.push?.endpoint) return json({ sent: false, reason: "no_subscription" });
 
     await vapid();
-    const msg = { ...compose(kind, me, extra ?? {}), kind, tag: `${kind}-${Date.now()}` };
+    const msg = { ...compose(kind, me, extra ?? {}), kind, tag: `${kind}-${Date.now()}`, ...(kind === "daily" && extra?.late ? { go: "soil" } : {}) };
     try {
       await webpush.sendNotification(them.push, JSON.stringify(msg), { TTL: 60 * 60 * 24, urgency: kind === "ring" ? "high" : "normal" });
       return json({ sent: true });

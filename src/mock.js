@@ -84,6 +84,8 @@ export function mockBackend() {
       dailies[day] = { 0: { answer: a }, 1: { answer: b } };
       if (i % 2 === 0) { dailies[day][0].thumb = fakeThumb(['#FFD3A5', '#FD6585'], ['☕', '🌳', '🚲'][i / 2]); dailies[day][0].photo = -1; dailies[day][1].thumb = fakeThumb(['#A1C4FD', '#C2E9FB'], ['🌧', '🍊', '🧣'][i / 2]); dailies[day][1].photo = -1; }
     });
+    // a day only they answered, to fill in from Soil
+    dailies[dayIn(tz, new Date(Date.now() - 5 * 86400000))] = { 0: {}, 1: { answer: 'The empanada place finally reopened.' } };
     const day = (n) => dayIn(tz, new Date(Date.now() + n * 86400000));
     const later = (from, payload, body, hAgo, opened = null, photo = null) => {
       const e = { id: ++id, hole_id: hole.id, from_slot: from, kind: 'later', payload: { paper: 'rosa', photo: !!photo, ...payload }, media_id: null, created_at: old(hAgo), opened_at: opened, kept: false };

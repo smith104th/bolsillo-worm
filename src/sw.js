@@ -138,7 +138,7 @@ async function onPush(data) {
     tag,
     renotify: true,
     vibrate,
-    data: { go: WHERE[kind] || 'pocket' },
+    data: { go: data.go || WHERE[kind] || 'pocket' },
   });
 }
 

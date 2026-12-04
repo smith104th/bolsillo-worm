@@ -1,6 +1,6 @@
 // The soil, one of the games. Questions you grow together, mostly words:
 // today's question, the ones you plant for each other, and every answer so far.
-import { h, prettyDay } from './util.js';
+import { h, prettyDay, dayNumber } from './util.js';
 import { sheet, btn, toast, icon } from './ui.js';
 import { reactRow, theirReactions } from './compose.js';
 import { sfx } from './feel.js';
@@ -10,6 +10,7 @@ export const SOIL_BG = '#0F7A4E', SOIL_FG = '#FFD84A';
 const monthName = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 const yearOf = (day) => day.slice(0, 4);
 const dayKey = (r) => String(r.day).slice(0, 10);
+const keyOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 const PRINT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg>';
 
 export function SoilPage(app, root, { onBack } = {}) {
@@ -22,7 +23,8 @@ export function SoilPage(app, root, { onBack } = {}) {
 
   // Opens from the rows on the phone (src/dailies.js), then the server's; every day's previews.
   let state = 'waiting';
-  const drafts = new Map(); // what you've typed, kept across redraws (by placeholder)
+  const drafts = new Map(); // what you've typed, kept across redraws (by data-key or placeholder)
+  const filling = new Set(); // past days you've opened to fill in
   async function load(first = false) {
     await app.dailies.show((r, st) => {
       if (r) rows = r; else if (rows) return;
@@ -87,9 +89,16 @@ export function SoilPage(app, root, { onBack } = {}) {
           try { await app.backend.unplant(String(p.day).slice(0, 10)); await app.loadPlanted(); render(); toast('Dug up.'); } catch { toast('Couldn\'t dig it up.'); }
         } }, 'Dig up')))) : null));
 
-    // everything answered before today, newest first, by month
-    const past = list.filter((r) => dayKey(r) < today && (r.my_answer || r.their_answer || r.my_thumb || r.their_thumb)).sort((a, b) => (dayKey(a) < dayKey(b) ? 1 : -1));
+    // every day before today, newest first, by month. Days either of you missed stay in the
+    // list so they can be filled in (Manu, Dec 4: "no gaps"), back to the day the pocket was dug.
+    const byDay = new Map(list.map((r) => [dayKey(r), r]));
+    const dug = app.S.hole?.created_at ? String(app.S.hole.created_at).slice(0, 10) : null;
+    const first = [dug, ...byDay.keys()].filter(Boolean).sort()[0];
+    const past = [];
+    if (first && rows) for (let n = dayNumber(today) - 1; n >= dayNumber(first); n--) past.push(byDay.get(keyOf(n)) || { day: keyOf(n) });
+    const gaps = past.filter((r) => !r.my_answer).length;
     const earlier = [h('div.s-label', 'Earlier')];
+    if (gaps) earlier.push(h('p.s-gaps', gaps === 1 ? '1 day still needs your answer.' : `${gaps} days still need your answer.`, h('span', ' Tap Fill in on any of them.')));
     let month = null;
     for (const r of past) {
       const d = dayKey(r), m = d.slice(0, 7);
@@ -97,12 +106,32 @@ export function SoilPage(app, root, { onBack } = {}) {
       const q = app.questionFor(d);
       // that day's photo sits under each answer, in the same column (Manu, Nov 10)
       const pic = (mediaId, thumb, who) => (thumb ? h('button.s-pic', { type: 'button', 'aria-label': `${who}'s photo, ${prettyDay(d)}`, onclick: () => viewPhoto(app, mediaId, thumb, prettyDay(d)) }, h('img', { src: thumb, alt: '' })) : null);
-      earlier.push(h('article.s-entry',
+      const open = !r.my_answer && filling.has(d);
+      const fill = h('button.s-fill', { type: 'button', onclick: () => { filling.add(d); render(); scroll.querySelector(`textarea[data-key="fill:${d}"]`)?.focus(); } }, 'Fill in');
+      let form = null;
+      if (open) {
+        const ta = h('textarea.s-input', { rows: 3, maxLength: 1000, placeholder: 'Your answer…', 'data-key': `fill:${d}` });
+        form = h('div.s-form.s-fillform', ta, h('div.s-fillrow',
+          h('button.s-dig', { type: 'button', onclick: () => { drafts.delete(`fill:${d}`); filling.delete(d); render(); } }, 'Cancel'),
+          btn('Bury it', async (e) => {
+            const v = ta.value.trim(); if (!v) return ta.focus();
+            const b = e.currentTarget; b.disabled = true;
+            try {
+              const res = await app.backend.daily(d, { answer: v });
+              app.backend.nudge('daily', { part: 'answer', both: res.both, late: prettyDay(d) });
+              drafts.delete(`fill:${d}`); filling.delete(d);
+              toast(res.both ? `Filled in. ${them}'s answer came up.` : `Filled in. ${them}'s comes up when they answer it too.`, { tone: 'love' });
+              await load();
+            } catch (err) { b.disabled = false; toast(/bad_day/.test(err?.message) ? 'That day is from before your pocket.' : 'Couldn\'t bury it. Try again.'); }
+          }, 's-btn')));
+      }
+      earlier.push(h(`article.s-entry${r.my_answer ? '' : '.s-missed'}`,
         h('div.s-date', prettyDay(d).toUpperCase(), q.by ? h('span', q.mine ? ' · YOU PLANTED THIS' : ` · ${q.by.toUpperCase()} PLANTED THIS`) : null),
         h('h3.s-eq', q.q),
         h('div.s-pair',
-          h('div', h('span.s-who', 'You'), h(`p${r.my_answer ? '' : '.none'}`, r.my_answer || 'No answer'), pic(r.my_photo, r.my_thumb, 'Your')),
-          h('div', h('span.s-who', them), h(`p${r.their_answer ? '' : '.none'}`, r.their_answer || (r.their_answered ? 'Buried. You never dug it up.' : 'No answer')), pic(r.their_photo, r.their_thumb, them)))));
+          h('div', h('span.s-who', 'You'), r.my_answer ? h('p', r.my_answer) : open ? null : fill, pic(r.my_photo, r.my_thumb, 'Your')),
+          h('div', h('span.s-who', them), h(`p${r.their_answer ? '' : '.none'}`, r.their_answer || (r.their_answered ? 'Buried. Fill yours in and it comes up.' : 'No answer yet')), pic(r.their_photo, r.their_thumb, them))),
+        form));
     }
     if (!past.length) earlier.push(h('p.s-note', rows ? 'Every question you both answer settles here, newest on top.'
       : state === 'offline' ? 'No signal right now. Everything you\'ve answered shows up as soon as you\'re back.' : 'Digging…'));
@@ -112,12 +141,13 @@ export function SoilPage(app, root, { onBack } = {}) {
     // what's new sits on white; everything that came before stays green
     const [header, todaySec, plantSec, earlierSec] = out;
     const y = scroll.scrollTop;
-    const focused = document.activeElement?.closest?.('.soil-scroll') === scroll ? document.activeElement.placeholder : null;
-    for (const ta of scroll.querySelectorAll('textarea')) drafts.set(ta.placeholder, ta.value);
+    const keyFor = (ta) => ta.dataset.key || ta.placeholder;
+    const focused = document.activeElement?.closest?.('.soil-scroll') === scroll && document.activeElement.tagName === 'TEXTAREA' ? keyFor(document.activeElement) : null;
+    for (const ta of scroll.querySelectorAll('textarea')) drafts.set(keyFor(ta), ta.value);
     scroll.replaceChildren(h('div.s-top', header, todaySec, plantSec), h('div.s-bottom', earlierSec, foot));
     for (const ta of scroll.querySelectorAll('textarea')) {
-      if (drafts.get(ta.placeholder)) ta.value = drafts.get(ta.placeholder);
-      if (ta.placeholder === focused) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
+      if (drafts.get(keyFor(ta))) ta.value = drafts.get(keyFor(ta));
+      if (keyFor(ta) === focused) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
     }
     scroll.scrollTop = y;
   }
