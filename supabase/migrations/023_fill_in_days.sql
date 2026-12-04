@@ -1,6 +1,6 @@
 -- Dec 4 (Manu): fill in missed Soil days. wh_daily takes answers for any day back to the day
--- the pocket was dug (it used to refuse anything older than two days). Photos still only within
--- two days. Same signature, so nothing else changes. Re-runnable.
+-- the pocket was dug, photos too (it used to refuse anything older than two days). Same
+-- signature, so nothing else changes. Re-runnable.
 
 create or replace function public.wh_daily(p_day date, p_answer text default null, p_photo text default null,
                                             p_mime text default null, p_thumb text default null) returns jsonb
@@ -10,11 +10,11 @@ declare
 begin
   select * into m from members where user_id = auth.uid();
   if not found then raise exception 'no_hole'; end if;
-  -- Answers can fill in any missed day back to the day the pocket was dug (Manu, Dec 4: "no
-  -- gaps"); photos stay within two days, they're taken from Today.
+  -- Answers and photos can fill in any missed day back to the day the pocket was dug (Manu,
+  -- Dec 4: "no gaps").
   if p_day > current_date + 2
      or p_day < least(current_date - 2, (select (h.created_at - interval '1 day')::date from holes h where h.id = m.hole_id))
-     or (p_photo is not null and p_day < current_date - 2) then raise exception 'bad_day'; end if;
+     then raise exception 'bad_day'; end if;
   if p_answer is null and p_photo is null then raise exception 'empty'; end if;
 
   insert into dailies (hole_id, day, slot) values (m.hole_id, p_day, m.slot)

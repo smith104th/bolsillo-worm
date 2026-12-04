@@ -5,6 +5,7 @@ import { sheet, btn, toast, icon } from './ui.js';
 import { reactRow, theirReactions } from './compose.js';
 import { sfx } from './feel.js';
 import { zineSheet } from './zine.js';
+import { pickImage, photoFromFile } from './media.js';
 
 export const SOIL_BG = '#0F7A4E', SOIL_FG = '#FFD84A';
 const monthName = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
@@ -25,6 +26,7 @@ export function SoilPage(app, root, { onBack } = {}) {
   let state = 'waiting';
   const drafts = new Map(); // what you've typed, kept across redraws (by data-key or placeholder)
   const filling = new Set(); // past days you've opened to fill in
+  const shots = new Map(); // photos picked for them, by day
   async function load(first = false) {
     await app.dailies.show((r, st) => {
       if (r) rows = r; else if (rows) return;
@@ -106,30 +108,43 @@ export function SoilPage(app, root, { onBack } = {}) {
       const q = app.questionFor(d);
       // that day's photo sits under each answer, in the same column (Manu, Nov 10)
       const pic = (mediaId, thumb, who) => (thumb ? h('button.s-pic', { type: 'button', 'aria-label': `${who}'s photo, ${prettyDay(d)}`, onclick: () => viewPhoto(app, mediaId, thumb, prettyDay(d)) }, h('img', { src: thumb, alt: '' })) : null);
-      const open = !r.my_answer && filling.has(d);
-      const fill = h('button.s-fill', { type: 'button', onclick: () => { filling.add(d); render(); scroll.querySelector(`textarea[data-key="fill:${d}"]`)?.focus(); } }, 'Fill in');
+      // a missed answer or photo can be filled in (Manu, Dec 4)
+      const needs = !r.my_answer || !r.my_thumb;
+      const open = needs && filling.has(d);
+      const fill = needs && !open ? h('button.s-fill', { type: 'button', onclick: () => { filling.add(d); render(); scroll.querySelector(`textarea[data-key="fill:${d}"]`)?.focus({ preventScroll: true }); } }, r.my_answer ? 'Add a photo' : 'Fill in') : null;
       let form = null;
       if (open) {
-        const ta = h('textarea.s-input', { rows: 3, maxLength: 1000, placeholder: 'Your answer…', 'data-key': `fill:${d}` });
-        form = h('div.s-form.s-fillform', ta, h('div.s-fillrow',
-          h('button.s-dig', { type: 'button', onclick: () => { drafts.delete(`fill:${d}`); filling.delete(d); render(); } }, 'Cancel'),
-          btn('Bury it', async (e) => {
-            const v = ta.value.trim(); if (!v) return ta.focus();
-            const b = e.currentTarget; b.disabled = true;
-            try {
-              const res = await app.backend.daily(d, { answer: v });
-              app.backend.nudge('daily', { part: 'answer', both: res.both, late: prettyDay(d) });
-              drafts.delete(`fill:${d}`); filling.delete(d);
-              toast(res.both ? `Filled in. ${them}'s answer came up.` : `Filled in. ${them}'s comes up when they answer it too.`, { tone: 'love' });
-              await load();
-            } catch (err) { b.disabled = false; toast(/bad_day/.test(err?.message) ? 'That day is from before your pocket.' : 'Couldn\'t bury it. Try again.'); }
-          }, 's-btn')));
+        const ta = r.my_answer ? null : h('textarea.s-input', { rows: 3, maxLength: 1000, placeholder: 'Your answer…', 'data-key': `fill:${d}` });
+        const shot = shots.get(d);
+        const choose = async () => {
+          const f = await pickImage({ capture: false }); if (!f) return;
+          try { shots.set(d, await photoFromFile(f)); render(); }
+          catch (err) { toast(`Couldn't read that photo${err?.message ? ` (${err.message})` : ''}. Try another one.`); }
+        };
+        const photo = r.my_thumb ? null : shot
+          ? h('button.s-fillpic', { type: 'button', 'aria-label': 'Change the photo', onclick: choose }, h('img', { src: shot.thumb || shot.full, alt: '' }), h('span', 'Change'))
+          : h('button.s-outline', { type: 'button', onclick: choose }, icon('cam'), ' Add a photo');
+        form = h('div.s-form.s-fillform', ta, photo, btn('Bury it', async (e) => {
+          const v = ta?.value.trim() || '';
+          const sh = shots.get(d);
+          if (!v && !sh) return ta ? ta.focus() : choose();
+          const b = e.currentTarget; b.disabled = true;
+          try {
+            let res = null, part = null;
+            if (v) { res = await app.backend.daily(d, { answer: v }); part = 'answer'; drafts.delete(`fill:${d}`); }
+            if (sh) { const rp = await app.backend.daily(d, { photo: sh.full, mime: 'image/jpeg', thumb: sh.thumb }); res = res || rp; part = part || 'photo'; shots.delete(d); }
+            app.backend.nudge('daily', { part, both: res.both, late: prettyDay(d) });
+            filling.delete(d);
+            toast(res.both ? `Filled in. ${them}'s ${part === 'photo' ? 'photo' : 'answer'} came up.` : `Filled in. ${them}'s comes up when they fill it in too.`, { tone: 'love' });
+            await load();
+          } catch (err) { b.disabled = false; toast(/bad_day/.test(err?.message) ? 'That day is from before your pocket.' : 'Couldn\'t bury it. Try again.'); }
+        }, 's-outline s-bury'));
       }
       earlier.push(h(`article.s-entry${r.my_answer ? '' : '.s-missed'}`,
         h('div.s-date', prettyDay(d).toUpperCase(), q.by ? h('span', q.mine ? ' · YOU PLANTED THIS' : ` · ${q.by.toUpperCase()} PLANTED THIS`) : null),
         h('h3.s-eq', q.q),
         h('div.s-pair',
-          h('div', h('span.s-who', 'You'), r.my_answer ? h('p', r.my_answer) : open ? null : fill, pic(r.my_photo, r.my_thumb, 'Your')),
+          h('div', h('span.s-who', 'You'), r.my_answer ? h('p', r.my_answer) : null, fill, pic(r.my_photo, r.my_thumb, 'Your')),
           h('div', h('span.s-who', them), h(`p${r.their_answer ? '' : '.none'}`, r.their_answer || (r.their_answered ? 'Buried. Fill yours in and it comes up.' : 'No answer yet')), pic(r.their_photo, r.their_thumb, them))),
         form));
     }

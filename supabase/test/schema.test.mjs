@@ -111,13 +111,14 @@ await fails(U.A, 'select wh_daily($1, $2)', ['2001-01-01', 'old'], /bad_day/);
   await fails(U.A, 'select wh_daily($1, $2)', [ago(9), 'too early'], /bad_day/);
   await db.query(`update holes set created_at = now() - interval '20 days'`);
   await fails(U.A, 'select wh_daily($1, $2)', [ago(30), 'before the pocket'], /bad_day/);
-  await fails(U.A, 'select wh_daily($1, null, $2, $3, $4)', [ago(9), 'data:image/jpeg;base64,AAAA', 'image/jpeg', 't'], /bad_day/);
+  await as(U.A, 'select wh_daily($1, null, $2, $3, $4)', [ago(9), 'data:image/jpeg;base64,AAAA', 'image/jpeg', 'tLate']);
   await as(U.A, 'select wh_daily($1, $2)', [ago(9), 'late but here']);
   const [{ wh_daily: late }] = await as(U.B, 'select wh_daily($1, $2)', [ago(9), 'me too']);
   assert.equal(late.both, true);
   const back = (await as(U.A, 'select day::text, my_answer, their_answer from wh_dailies(400)')).find((r) => r.day === ago(9));
   assert.equal(back.my_answer, 'late but here'); assert.equal(back.their_answer, 'me too');
   await db.query(`delete from events where kind = 'daily' and payload->>'day' = '${ago(9)}'`);
+  assert.equal((await as(U.A, 'select day::text, my_thumb from wh_dailies(400)')).find((r) => r.day === ago(9)).my_thumb, 'tLate');
   await db.query(`delete from dailies where day = '${ago(9)}'`);
   await db.query(`update holes set created_at = now()`);
 }
