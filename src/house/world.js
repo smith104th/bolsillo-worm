@@ -216,11 +216,14 @@ export function createHouseView(el, { place = null, sky = null, built = 1, finis
   }
   // frame what stands: one slab sits big in the middle, the finished house fits whole
   const _dir = new THREE.Vector3();
-  function autoFrame(instant = false) {
+  function standingTop() {
     let top = 0;
     pieces.forEach((p) => { if (p.obj.userData.built && p.kind !== 'plant') top = Math.max(top, p.level * FH + (p.kind === 'slab' ? 0 : FH)); });
     if (S.finished || S.built >= pieces.length) top = 4 * FH + 1.5;
-    const H = Math.max(2.2, top);
+    return top;
+  }
+  function autoFrame(instant = false) {
+    const H = Math.max(2.2, standingTop());
     const target = new THREE.Vector3(0, H * 0.4, 0.6);
     const v = VIEWS.corner;
     _dir.set(v.pos[0] - v.target[0], v.pos[1] - v.target[1], v.pos[2] - v.target[2]).normalize();
@@ -299,13 +302,14 @@ export function createHouseView(el, { place = null, sky = null, built = 1, finis
     // look at the house at another moment (null = now)
     setDate(d) { S.dateOverride = d || null; applySky(); },
     get cut() { return S.cut; },
-    // how much is built. animate: new pieces drop in one by one
-    setBuilt(n, { animate = false } = {}) {
+    // how much is built. animate: new pieces drop in one by one.
+    // keepCamera: leave the camera where it is unless the house got taller or shorter (stepping through)
+    setBuilt(n, { animate = false, keepCamera = false } = {}) {
       n = Math.max(1, Math.min(pieces.length, n));
-      const prev = S.built; S.built = n;
+      const prev = S.built, top0 = standingTop(); S.built = n;
       applyVisibility();
       if (animate && n > prev && !S.finished) dropIn(prev, n);
-      if (S.cut === 4) autoFrame();
+      if (S.cut === 4 && (!keepCamera || standingTop() !== top0)) autoFrame();
     },
     setFinished(on) { S.finished = !!on; applyVisibility(); if (S.cut === 4) autoFrame(); },
     frame: autoFrame,

@@ -12,6 +12,8 @@ const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICONS = {
   ours: I('<path d="M4 20h16"/><path d="M6 20v-5h12v5"/><path d="M5 15h14"/><path d="M9 15v-3"/>'),
   finished: I('<path d="M3 20h18"/><path d="M4.5 6h15M4.5 10.5h15M4.5 15h15"/><path d="M8 6v14M16 6v14"/><path d="M12 3v3"/>'),
+  prev: I('<path d="M15 5l-7 7 7 7"/>'),
+  next: I('<path d="M9 5l7 7-7 7"/>'),
   questions: I('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="16.6" r=".5" fill="currentColor"/>'),
 };
 const svgEl = (s) => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild; };
@@ -36,16 +38,47 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
   const dock = h('div.hp-dock', h('div.tabbar.glass.hp-bar', back, toggle, qTab, gear));
   let cut = 4, hour = null; // settings: floor cutaway, a scrubbed hour at their place (null = now)
 
-  root.replaceChildren(stage, h('header.hp-head', h('h1.hp-title', 'Garden & House'), count), dock, veil);
+  // ── step through what's built, one piece at a time (at = null: showing everything built so far)
+  let at = null;
+  const stepName = h('span.hp-step-name'), stepNum = h('span.hp-step-num');
+  const prevBtn = h('button.hp-step-btn', { type: 'button', 'aria-label': 'Previous piece', onclick: () => step(-1) }, svgEl(ICONS.prev));
+  const nextBtn = h('button.hp-step-btn', { type: 'button', 'aria-label': 'Next piece', onclick: () => step(1) }, svgEl(ICONS.next));
+  const stepper = h('div.hp-step.glass', { hidden: true }, prevBtn, h('div.hp-step-mid', stepName, stepNum), nextBtn);
+
+  function step(d) {
+    const n = piecesNow();
+    if (!view || finished || n < 2) return;
+    const from = at ?? n, to = Math.max(1, Math.min(n, from + d));
+    if (to === from) return;
+    at = to >= n ? null : to;
+    view.setBuilt(to, { animate: d > 0, keepCamera: true });
+    label();
+  }
+  function backToLatest() {
+    if (at == null) return;
+    at = null;
+    view?.setBuilt(piecesNow(), { keepCamera: true });
+  }
+
+  root.replaceChildren(stage, h('header.hp-head', h('h1.hp-title', 'Garden & House'), count), stepper, dock, veil);
 
   function label() {
     const n = piecesNow();
     count.textContent = finished || n >= TOTAL ? `Finished · ${TOTAL} pieces` : `${n} of ${TOTAL} pieces`;
     dot.hidden = !(st && !st.answered_today && st.next);
+    stepper.hidden = !view || finished || n < 2;
+    if (!stepper.hidden) {
+      const k = Math.min(at ?? n, n);
+      stepName.textContent = view.pieces[k - 1]?.name || '';
+      stepNum.textContent = `${k} of ${n}`;
+      prevBtn.disabled = k <= 1;
+      nextBtn.disabled = k >= n;
+    }
   }
 
   function setFinished(on) {
     finished = !!on;
+    backToLatest();
     toggle.classList.toggle('on', finished);
     toggle.replaceChildren(svgEl(finished ? ICONS.finished : ICONS.ours), h('span.lbl', finished ? 'Finished' : 'Ours'));
     view?.setFinished(finished);
@@ -60,7 +93,7 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
       const n = piecesNow();
       const seen = store('houseSeen') ?? n;
       store('housePieces', st.pieces);
-      if (view && visible) { view.setBuilt(n, { animate: n > seen && !finished }); store('houseSeen', n); }
+      if (view && visible && at == null) { view.setBuilt(n, { animate: n > seen && !finished }); store('houseSeen', n); }
     } catch (e) { console.warn('house state', e); label(); return null; }
     label();
     return st;
@@ -119,7 +152,7 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
     return questionsSheet(app, {
       state: () => st,
       reload,
-      onRight: () => { if (finished) setFinished(false); view?.setBuilt(piecesNow(), { animate: true }); store('houseSeen', piecesNow()); label(); },
+      onRight: () => { if (finished) setFinished(false); at = null; view?.setBuilt(piecesNow(), { animate: true }); store('houseSeen', piecesNow()); label(); },
     });
   }
 
@@ -128,7 +161,7 @@ export function HousePage(app, root, { onEdge, onBack, onSky } = {}) {
     async show() {
       visible = true;
       const v = await ensure();
-      if (v && visible) { v.setSky(sky, app.them()?.place || null); v.start(); }
+      if (v && visible) { backToLatest(); v.setSky(sky, app.them()?.place || null); v.start(); label(); }
       reload();
     },
     hide() { visible = false; view?.stop(); },
