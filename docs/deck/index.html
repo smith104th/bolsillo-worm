@@ -63,7 +63,7 @@ const ART = new URLSearchParams(location.search).has('art');
 const GAME = ART ? 'Art Tinder' : 'Design Tinder', FLAGS = ART ? 'at-flags' : 'dt-flags';
 const KINDS = ART ? [['all','All'],['painting','Paintings'],['sculpture','Sculpture'],['installation','Installations'],['paper','On paper']]
   : [['all','All'],['chair','Chairs'],['lamp','Lamps'],['furniture','Furniture'],['house','Houses'],['building','Buildings']];
-const EDS = ART ? [['all','All'],['1','First day'],['2','The rest']] : [['all','Both batches'],['1','Batch 1'],['2','Batch 2 · new']];
+const EDS = ART ? [['all','All'],['1','First day'],['2','Month 1'],['3','Month 2 · new']] : [['all','Both batches'],['1','Batch 1'],['2','Batch 2 · new']];
 let kind = 'all', ed = 'all', q = '', onlyFlagged = false;
 let flags = new Set(); try { flags = new Set(JSON.parse(localStorage.getItem(FLAGS) || '[]')); } catch {}
 const save = () => { try { localStorage.setItem(FLAGS, JSON.stringify([...flags])); } catch {} };
