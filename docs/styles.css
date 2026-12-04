@@ -695,7 +695,7 @@ body.dark .shelf-hint { color: #fff; }
 /* filling in a missed day (Dec 4) */
 .s-gaps { margin: 0 0 4px; font: 600 16px/1.35 var(--sans); color: #FFD84A; }
 .s-gaps span { font-weight: 400; color: #fff; }
-.s-fill { align-self: flex-start; margin-top: 9px; padding: 9px 16px; border-radius: 999px; background: #FFD84A; color: #0B0B0C; font: 600 15px/1 var(--sans); }
+.s-fill { align-self: flex-start; margin-top: 9px; padding: 9px 16px; border-radius: 999px; background: transparent; color: #fff; border: 1.5px solid #fff; font: 600 15px/1 var(--sans); }
 .s-fill:active { transform: scale(0.96); }
 .s-fillform { margin-top: 16px; }
 .s-bottom .s-fillform .s-input { background: #0F7A4E; color: #fff; border: 1.5px solid #fff; }
