@@ -1,10 +1,10 @@
 // Bolsillo Worm service worker: keeps the pocket working offline and delivers buzzes.
-const VERSION = '4fe2f3c1';
+const VERSION = '7ab441d2';
 const CACHE = `bw-${VERSION}`;
 const SHELL = [
   './', './index.html', `./app.js?v=${VERSION}`, './styles.css?v=83243507', './manifest.webmanifest',
   './fonts/geist.woff2', './fonts/geist-mono.woff2',
-  './icons/icon-192.png', './icons/badge-96.png', './design/deck.json?v=dd9b4510', './art/deck.json?v=a7ea5af2', './letters/words.json?v=b3c255e1',
+  './icons/icon-192.png', './icons/badge-96.png', './design/deck.json?v=dd9b4510', './art/deck.json?v=ce88fe5e', './letters/words.json?v=b3c255e1',
 ];
 // Design Tinder photos (Wikimedia), kept across versions; the newest 150 stay
 const DESIGN = 'bw-design';
