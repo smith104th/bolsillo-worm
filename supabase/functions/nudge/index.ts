@@ -79,6 +79,7 @@ function compose(kind: string, me: any, extra: any = {}) {
         ? { title: `${n} finished ${extra.bonus ? "the bonus word" : "Five Letters"}`, body: `${extra.solved ? `In ${extra.n}.` : "No luck this time."} Your grids are side by side.` }
         : { title: extra.solved ? `${n} got ${what} in ${extra.n}` : `${n} didn't get ${what}`, body: `Your turn. ${n}'s grid stays hidden till you've played.` };
     }
+    case "garabato": return { title: `${n} wants to play Garabato ✏️`, body: "Come draw. They're waiting in Games." };
     default:        return { title: "Something moved in your pocket", body: `From ${n}.` };
   }
 }
@@ -107,7 +108,7 @@ Deno.serve(async (req) => {
     await vapid();
     const msg = { ...compose(kind, me, extra ?? {}), kind, tag: `${kind}-${Date.now()}`, ...(kind === "daily" && extra?.late ? { go: "soil" } : {}) };
     try {
-      await webpush.sendNotification(them.push, JSON.stringify(msg), { TTL: 60 * 60 * 24, urgency: kind === "ring" ? "high" : "normal" });
+      await webpush.sendNotification(them.push, JSON.stringify(msg), { TTL: kind === "garabato" ? 600 : 60 * 60 * 24, urgency: kind === "ring" || kind === "garabato" ? "high" : "normal" });
       return json({ sent: true });
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) {
