@@ -19,6 +19,8 @@ export const GAMES = [
   { id: 'letters', name: 'Five Letters' },
   // Garabato (Dec 8): draw and guess, live, both at once
   { id: 'garabato', name: 'Garabato' },
+  // Worman (Dec 8): the garden board game, for two plus bots
+  { id: 'worman', name: 'Worman' },
 ];
 const ALL = GAMES.flatMap((g) => (g.pair ? [g, g.pair] : [g]));
 

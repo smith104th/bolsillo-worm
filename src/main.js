@@ -22,6 +22,7 @@ import { HousePage } from './housepage.js';
 import { DesignPage, ArtPage } from './design.js';
 import { LettersPage } from './letters.js';
 import { GarabatoPage } from './garabato.js';
+import { WormanPage } from './worman.js';
 import { GamesPage, GameStack, GAMES_BOTTOM } from './games.js';
 import { cache, offlineError } from './cache.js';
 import { EVENT_CAP, COMPOST_H, trimEvents as keepEvents } from './events.js';
@@ -33,7 +34,7 @@ const dailyFns = new Set();
 // Pocket, Shelf, Games. Soil, Garden & House, Design Tinder and Five Letters open from Games (Manu, Nov 12-13).
 const PAGE = { pocket: 0, shelf: 1, games: 2 };
 const DESIGN_BG = '#FFFFFF';
-let backend, pocket, shelf, soil, design, art, house, letters, garabato, games, stack, pager;
+let backend, pocket, shelf, soil, design, art, house, letters, garabato, worman, games, stack, pager;
 let pendingGo = null; // from a tapped notification: #go=shelf, today, soil, us
 let safeProbe = null; // read by fitTop() at the start of boot(), so declared up here (TDZ)
 const params = new URLSearchParams(location.search);
@@ -194,9 +195,10 @@ function enterPocket(data, { fromCache = false } = {}) {
   house.setSky(S.sky);
   letters = LettersPage(app, $('#screen-letters'), { onBack: () => stack?.close() });
   garabato = GarabatoPage(app, $('#screen-garabato'), { onBack: () => stack?.close(), demo: DEMO, onStatus: () => { if (pager?.index === PAGE.games && !stack?.current) games?.render(); } });
+  worman = WormanPage(app, $('#screen-worman'), { onBack: () => stack?.close(), demo: DEMO, onStatus: () => { if (pager?.index === PAGE.games && !stack?.current) games?.render(); } });
   games = GamesPage(app, $('#screen-games'), { open: (id) => openGame(id), status: gameStatus });
-  const GAME = { soil, design, art, house, letters, garabato };
-  stack = GameStack({ soil: $('#screen-soil'), design: $('#screen-design'), art: $('#screen-art'), house: $('#screen-house'), letters: $('#screen-letters'), garabato: $('#screen-garabato') }, {
+  const GAME = { soil, design, art, house, letters, garabato, worman };
+  stack = GameStack({ soil: $('#screen-soil'), design: $('#screen-design'), art: $('#screen-art'), house: $('#screen-house'), letters: $('#screen-letters'), garabato: $('#screen-garabato'), worman: $('#screen-worman') }, {
     onChange: (id, was) => {
       if (was) GAME[was].hide();
       // the worms on Games rest while a game is open over them
@@ -209,6 +211,7 @@ function enterPocket(data, { fromCache = false } = {}) {
   stack.watch($('#screen-art'));
   stack.watch($('#screen-letters'));
   stack.watch($('#screen-garabato'));
+  stack.watch($('#screen-worman'));
   pager = Pager([$('#screen-pocket'), $('#screen-shelf'), $('#screen-games')], {
     labels: ['Pocket', 'Shelf', 'Games'],
     onMove: tuckDock,
@@ -274,7 +277,7 @@ const midMaking = () => [...document.querySelectorAll('.sheet .sheet-card')].som
 function openTarget(to) {
   if (!pager || !S.hole || midMaking()) return;
   closeAllSheets();
-  if (to === 'soil' || to === 'design' || to === 'art' || to === 'letters' || to === 'garabato') { openGame(to); return; }
+  if (to === 'soil' || to === 'design' || to === 'art' || to === 'letters' || to === 'garabato' || to === 'worman') { openGame(to); return; }
   if (to === 'house') { openGame('house'); house?.openQuestions(); return; }
   stack?.close({ animate: false });
   if (to === 'shelf' || to === 'shelf-from') { pager.go(PAGE.shelf); shelf?.setView(to === 'shelf-from' ? 'from' : 'for'); return; }
@@ -299,11 +302,12 @@ function gameStatus(id) {
   if (id === 'house') return house?.waiting() ? 'Your turn' : null;
   if (id === 'letters') return letters?.status() || null;
   if (id === 'garabato') return garabato?.status() || null;
+  if (id === 'worman') return worman?.status() || null;
   return null;
 }
 // the Design and Art Tinder piles, the house's state and today's word come from the server: fetch them when Games shows
 function primeGames() {
-  Promise.allSettled([design?.prime(), art?.prime(), house?.reload(), letters?.prime()]).then(() => { if (pager?.index === PAGE.games && !stack?.current) games.render(); });
+  Promise.allSettled([design?.prime(), art?.prime(), house?.reload(), letters?.prime(), worman?.prime()]).then(() => { if (pager?.index === PAGE.games && !stack?.current) games.render(); });
 }
 
 // The number on the home-screen icon: what's still waiting for you. Unopened things
@@ -456,11 +460,11 @@ function paintEdges() {
   // the House paints its own sky when you scrub the time; match that one there
   const sky = (g === 'house' && house?.sky()) || S.sky || { top: '#6FBEFF', bottom: '#EEF6FF' };
   // Design Tinder, Art Tinder, Five Letters and Games are plain white: never dark there
-  document.body.classList.toggle('dark', g === 'design' || g === 'art' || g === 'letters' || g === 'garabato' || (i === PAGE.games && !g) ? false : !!sky.dark);
+  document.body.classList.toggle('dark', g === 'design' || g === 'art' || g === 'letters' || g === 'garabato' || g === 'worman' || (i === PAGE.games && !g) ? false : !!sky.dark);
   // Soil is white on top and green below: the bottom edge is whichever is showing there
   const soilGreen = () => { const el = document.querySelector('#screen-soil .s-bottom'); return !!el && el.getBoundingClientRect().top < window.innerHeight - 2; };
   const [top, bottom] = g === 'soil' ? ['#FFFFFF', soilGreen() ? SOIL_BG : '#FFFFFF']
-    : g === 'design' || g === 'art' || g === 'letters' || g === 'garabato' ? [DESIGN_BG, DESIGN_BG]
+    : g === 'design' || g === 'art' || g === 'letters' || g === 'garabato' || g === 'worman' ? [DESIGN_BG, DESIGN_BG]
       : g === 'house' ? [sky.top, sky.bottom]
         : i === PAGE.shelf ? [sky.top, SHELF_BOTTOM]
           : i === PAGE.games ? ['#FFFFFF', GAMES_BOTTOM] : [sky.top, sky.bottom];
@@ -791,7 +795,7 @@ const realtime = {
       updateAsleep(); renderHeader();
     }
   },
-  live(p) { if (p?.t === 'f') pocket.setTheirFinger(p); else if (p?.t === 'g') garabato?.receive(p); },
+  live(p) { if (p?.t === 'f') pocket.setTheirFinger(p); else if (p?.t === 'g') garabato?.receive(p); else if (p?.t === 'wm') worman?.poke(p); },
 };
 
 function react(ev, fromThem) {

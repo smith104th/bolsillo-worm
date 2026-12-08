@@ -533,3 +533,48 @@ console.log('all schema tests passed');
   // an extra word for a pocket only shows up in that pocket
   console.log('five letters extra words ok');
 }
+
+// ── Worman: one live game per pocket, saves only onto the version you last saw
+{
+  const A = '00000000-0000-0000-0000-000000000a01', B = '00000000-0000-0000-0000-000000000a02', C = '00000000-0000-0000-0000-000000000a03';
+  for (const id of [A, B, C]) await db.query('insert into auth.users values ($1)', [id]);
+  const [{ wh_create: hc }] = await as(A, 'select wh_create($1,$2,$3)', ['Manu', worm('Fideo'), BA]);
+  await as(B, 'select wh_join($1,$2,$3,$4)', [hc.code, 'Vio', worm('Pickle'), MAD]);
+  const st = (n, phase = 'play', winner = null) => JSON.stringify({ step: n, phase, winner, players: [{ id: 's0', name: 'Manu', blooms: n }, { id: 'b1', name: 'Lombriz', bot: 'hard', blooms: 2 }] });
+  await fails(B, 'select * from wm_games', [], /permission denied/);
+  await fails(B, 'select wh_wm_row(null::wm_games, true)', [], /permission denied/);
+  const state = async (u) => (await as(u, 'select wh_wm_state() s'))[0].s;
+  let s = await state(A);
+  assert.equal(s.game, null); assert.deepEqual(s.past, []); assert.equal(s.last, null);
+  await fails(A, 'select wh_wm_new($1)', [JSON.stringify({ nope: 1 })], /bad_state/);
+  const [{ g }] = await as(A, 'select wh_wm_new($1) g', [st(1)]);
+  assert.equal(g.version, 1); assert.equal(g.live, true); assert.equal(g.started_by, 0); assert.equal(g.state.step, 1);
+  await fails(B, 'select wh_wm_new($1)', [st(1)], /live_game/);
+  assert.equal((await state(B)).game.id, g.id);
+  await fails(C, 'select wh_wm_put($1,$2,$3)', [g.id, 1, st(2)], /no_game|no_hole/);
+  const put = async (u, v, state, end = false) => (await as(u, 'select wh_wm_put($1,$2,$3,$4) r', [g.id, v, state, end]))[0].r;
+  let r = await put(B, 1, st(2));
+  assert.equal(r.ok, true); assert.equal(r.game.version, 2);
+  r = await put(A, 1, st(3)); // A is behind: turned down, and gets B's save back
+  assert.equal(r.ok, false); assert.equal(r.game.version, 2); assert.equal(r.game.state.step, 2);
+  r = await put(A, 2, st(3));
+  assert.equal(r.ok, true); assert.equal(r.game.version, 3);
+  // finishing: the winner's id is kept, the game leaves the live slot and shows up in past and last
+  r = await put(A, 3, st(17, 'over', 0));
+  assert.equal(r.game.live, false); assert.equal(r.game.winner, 's0');
+  s = await state(B);
+  assert.equal(s.game, null); assert.equal(s.past.length, 1); assert.equal(s.past[0].state, null); assert.equal(s.past[0].players[0].blooms, 17);
+  assert.equal(s.last.id, g.id); assert.equal(s.last.state.phase, 'over');
+  r = await put(A, 4, st(18));
+  assert.equal(r.ok, false);
+  // a new game, then replacing it; ending one with p_end leaves no winner
+  const [{ g: g2 }] = await as(B, 'select wh_wm_new($1) g', [st(1)]);
+  assert.equal(g2.started_by, 1);
+  const [{ g: g3 }] = await as(A, 'select wh_wm_new($1, true) g', [st(1)]);
+  assert.notEqual(g3.id, g2.id);
+  s = await state(A);
+  assert.equal(s.game.id, g3.id); assert.equal(s.past.length, 2);
+  const [{ r: e }] = await as(A, 'select wh_wm_put($1,$2,$3,true) r', [g3.id, 1, st(4)]);
+  assert.equal(e.game.live, false); assert.equal(e.game.winner, null);
+  console.log('worman ok');
+}

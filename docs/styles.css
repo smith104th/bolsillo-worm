@@ -1107,7 +1107,7 @@ body.dark #screen-games .shelf-head { color: var(--ink); }
 .band-pair .band.game.half { flex: 1 1 0; min-width: 0; min-height: 0; border-top: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding-right: 14px; }
 .band-pair .band.game.half + .band-bar + .band.game.half { padding-left: 20px; }
 .band-bar { flex: none; width: 1px; align-self: stretch; background: rgba(11,11,12,0.12); }
-#screen-soil, #screen-design, #screen-art, #screen-house, #screen-letters, #screen-garabato { z-index: 3; transform: translate3d(100%,0,0); visibility: hidden; box-shadow: -12px 0 40px rgba(10,10,40,0.14); }
+#screen-soil, #screen-design, #screen-art, #screen-house, #screen-letters, #screen-garabato, #screen-worman { z-index: 3; transform: translate3d(100%,0,0); visibility: hidden; box-shadow: -12px 0 40px rgba(10,10,40,0.14); }
 body.in-game .pager-dots { opacity: 0 !important; pointer-events: none !important; }
 
 /* ── Five Letters (Manu, Nov 13): Design Tinder's page with Wordle's colors (Manu: blue and pink made it
@@ -1313,3 +1313,112 @@ body.in-game .pager-dots { opacity: 0 !important; pointer-events: none !importan
 .fl-ex { margin: 0 0 18px; --t: 40px; }
 .fl-ex p { margin: 8px 0 0; font: 400 15px/1.35 var(--sans); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .fl-tile.pop, .fl-tile.show, .fl-row.shake, .fl-row.win .fl-tile, .fl-done.in { animation: none; } }
+
+/* ── Worman (Dec 8): the garden board game ───────────────────────────── */
+#screen-worman { overflow: hidden; background: #fff; color: var(--ink); display: flex; flex-direction: column; --rule: 1px solid rgba(11,11,12,0.12); }
+#screen-worman .dt-title[hidden] { display: none; }
+#screen-worman .dt-sq { font: 600 15px/1 var(--sans); }
+.wm-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wm-empty { margin: 40px 22px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.wm-k { margin: 18px 0 8px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+/* lobby */
+.wm-lobby { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 22px 0; display: flex; flex-direction: column; }
+.wm-lobby .gb-foot { margin-top: auto; }
+.wm-seats { margin-top: 20px; border-top: var(--rule); }
+.wm-seat { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; border-bottom: var(--rule); }
+.wm-seat-name { min-width: 0; display: flex; flex-direction: column; gap: 5px; font: 600 18px/1 var(--sans); letter-spacing: -0.02em; }
+.wm-seat-name span { font: 500 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.wm-seg { display: flex; gap: 4px; align-items: center; }
+.wm-seg button { height: 34px; min-width: 44px; padding: 0 10px; background: #F2F2F7; color: var(--ink); font: 600 13px/1 var(--sans); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.wm-seg button.on { background: var(--ink); color: #fff; }
+.wm-seg button:disabled { opacity: 0.35; }
+.wm-seg.wide button { flex: 1; }
+.wm-x { width: 34px; height: 34px; margin-left: 4px; background: transparent; color: var(--ink); font: 400 24px/1 var(--sans); }
+.wm-toggle { height: 34px; min-width: 64px; background: #F2F2F7; color: var(--ink); font: 600 13px/1 var(--sans); }
+.wm-toggle.on { background: var(--ink); color: #fff; }
+.wm-add { align-self: flex-start; margin-top: 12px; height: 38px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px var(--ink); background: #fff; color: var(--ink); font: 600 14px/1 var(--sans); }
+.wm-start { margin-top: 22px; border-radius: 0; }
+.wm-record { margin-top: 22px; }
+.wm-tally { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 500 15px/1.2 var(--sans); }
+.wm-tally b { font-weight: 700; }
+.wm-past { margin-top: 12px; border-top: var(--rule); }
+.wm-past-row { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 10px 0; border-bottom: var(--rule); font: 400 13px/1.3 var(--sans); color: var(--ink-2); }
+.wm-past-row span:first-child { font: 500 11px/1.5 var(--mono); text-transform: uppercase; }
+.wm-past-row b { color: var(--ink); font-weight: 600; }
+/* the game */
+.wm-game { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wm-players { flex: none; display: flex; gap: 6px; padding: 10px 16px 0; }
+.wm-pl { flex: 1; min-width: 0; padding: 8px 9px 7px; background: #fff; box-shadow: inset 0 3px 0 var(--c), inset 0 0 0 1px rgba(11,11,12,0.12); }
+.wm-pl.on { box-shadow: inset 0 3px 0 var(--c), inset 0 0 0 2px var(--ink); }
+.wm-pl.won { background: #FFF6CC; }
+.wm-pl-name { display: flex; align-items: center; gap: 4px; font: 600 13px/1.1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-pl-name span { font: 500 9px/1 var(--mono); padding: 2px 3px; background: var(--ink); color: #fff; }
+.wm-pl-b { margin-top: 3px; font: 600 26px/1 var(--sans); letter-spacing: -0.04em; color: var(--c); }
+.wm-pl-c { margin-top: 2px; font: 500 9.5px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.wm-goals { flex: none; display: flex; gap: 6px; padding: 6px 16px 0; }
+.wm-goal { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; background: #F2F2F7; }
+.wm-goal b { font: 600 12px/1.1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-goal span { font: 400 10.5px/1.2 var(--sans); color: var(--ink-2); }
+.wm-goal.got { background: var(--c); }
+.wm-goal.got b, .wm-goal.got span { color: #fff; }
+.wm-board { flex: 1; min-height: 160px; display: flex; align-items: center; justify-content: center; padding: 4px 8px; }
+.wm-garden { width: 100%; height: 100%; max-height: 100%; font-family: var(--mono); touch-action: manipulation; }
+.wm-hex { cursor: pointer; transition: opacity 0.2s; }
+.wm-hex.dim { opacity: 0.38; }
+.wm-hex.can .ring { animation: wm-ring 1.2s linear infinite; }
+.wm-hex.last > polygon:first-child { stroke: #0B0B0C; stroke-opacity: 0.9; stroke-width: 2.4; }
+@keyframes wm-ring { to { stroke-dashoffset: -18; } }
+.wm-ticker { flex: none; margin: 0 16px; padding: 7px 0; border-top: var(--rule); text-align: left; font: 500 11px/1.3 var(--mono); letter-spacing: 0.02em; color: #D90042; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; }
+.wm-dock { flex: none; padding: 0 16px 10px; display: flex; flex-direction: column; gap: 8px; }
+.wm-hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wm-card { display: flex; align-items: center; gap: 5px; padding: 7px 8px; background: #F2F2F7; }
+.wm-card b { font: 600 18px/1 var(--sans); letter-spacing: -0.03em; }
+.wm-card span { font: 500 9.5px/1 var(--mono); text-transform: uppercase; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.wm-card.none b { color: var(--ink-3); }
+.wm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.wm-act { min-height: 50px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 6px 9px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); text-align: left; transition: transform 0.12s; }
+.wm-act:active { transform: scale(0.97); }
+.wm-act b { font: 600 15px/1 var(--sans); letter-spacing: -0.02em; }
+.wm-act:disabled { box-shadow: inset 0 0 0 1px rgba(11,11,12,0.16); opacity: 0.45; }
+.wm-act.end { background: var(--ink); color: #fff; }
+.wm-sub { font: 500 9.5px/1 var(--mono); text-transform: uppercase; color: var(--ink-2); }
+.wm-act.end .wm-sub { color: #fff; }
+.wm-cost { display: flex; gap: 1px; }
+.wm-acts { display: flex; gap: 8px; }
+.wm-acts > .btn { flex: 1; border-radius: 0; min-height: 50px; }
+.wm-acts.two > .btn { flex: 1; }
+.wm-roll { gap: 10px; }
+.wm-wait { min-height: 50px; display: flex; align-items: center; font: 500 15px/1.3 var(--sans); color: var(--ink-2); }
+.wm-wait.mine { color: var(--ink); font-weight: 600; }
+.wm-dock .btn.small { align-self: flex-start; border-radius: 0; }
+.wm-pick-note { font: 500 11px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.wm-dice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wm-die { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px; align-items: center; padding: 9px 10px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); text-align: left; color: var(--ink); }
+.wm-die svg { grid-row: span 2; }
+.wm-die b { font: 600 15px/1 var(--sans); }
+.wm-die span { font: 400 11.5px/1.2 var(--sans); color: var(--ink-2); }
+.wm-die:active { background: #F2F2F7; }
+.wm-offer { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: #FFC8D7; color: #0B0B0C; }
+.wm-offer b { font: 600 16px/1.2 var(--sans); }
+.wm-offer span { font: 400 14px/1.2 var(--sans); }
+.wm-dock.over { padding-top: 8px; }
+.wm-over { font: 600 30px/1 var(--sans); letter-spacing: -0.045em; }
+.wm-final { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 600 15px/1.2 var(--sans); }
+.wm-final span { color: var(--c); }
+/* sheets */
+.wm-swap { display: flex; flex-direction: column; padding-bottom: 8px; }
+.wm-swap .wm-k:first-child { margin-top: 4px; }
+.wm-swap .btn { margin-top: 20px; }
+.wm-note { margin: 0; font: 400 15px/1.35 var(--sans); color: var(--ink-2); }
+.wm-rows { border-top: var(--rule); }
+.wm-row { display: flex; align-items: center; gap: 10px; height: 48px; border-bottom: var(--rule); font: 500 15px/1 var(--sans); }
+.wm-row > span { flex: 1; }
+.wm-step { display: flex; align-items: center; gap: 4px; }
+.wm-step button { width: 36px; height: 34px; background: #F2F2F7; color: var(--ink); font: 500 20px/1 var(--sans); }
+.wm-step button:disabled { opacity: 0.3; }
+.wm-step b { min-width: 26px; text-align: center; font: 600 17px/1 var(--sans); }
+.wm-log div { padding: 10px 0 10px 12px; border-bottom: var(--rule); box-shadow: inset 3px 0 0 var(--c); font: 400 15px/1.3 var(--sans); }
+.wm-rules p, .wm-rules li { font: 400 15px/1.45 var(--sans); color: var(--ink-2); }
+.wm-rules b { color: var(--ink); }
+.wm-rules h3 { margin: 18px 0 4px; font: 600 17px/1.2 var(--sans); letter-spacing: -0.02em; text-transform: none; color: var(--ink); }
+.wm-rules ul { padding-left: 18px; margin: 0; }

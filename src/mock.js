@@ -17,6 +17,7 @@ export function mockBackend() {
   const media = new Map();
   const ds = { started: null, swipes: [new Map(), new Map()] }; // Design Tinder: your swipes, Luz's
   const as = { started: null, swipes: [new Map(), new Map()] }; // Art Tinder, the same
+  const wm = { games: [], next: 1 }; // Worman: every game, newest last
   const fl = { days: new Map(), games: [new Map(), new Map()], seeded: false }; // Five Letters: day → word; each of you: day → game
   let on = {};
   let present = true;
@@ -379,6 +380,28 @@ export function mockBackend() {
       return { day, round, mine: flView(g, true), theirs: flView(fl.games[1].get(k), g.done) };
     },
     async flWords() { return { ready: false, got: [], missing: [] }; },
+    async wmState() {
+      const row = (g, full) => (g ? { ...g, state: full ? structuredClone(g.state) : null, players: g.state.players.map(({ id, name, bot, blooms }) => ({ id, name, bot, blooms })) } : null);
+      const done = wm.games.filter((g) => !g.live).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+      return { game: row(wm.games.find((g) => g.live), true), past: done.map((g) => row(g, false)), last: row(done[0], true) };
+    },
+    async wmNew(state, replace = false) {
+      const live = wm.games.find((g) => g.live);
+      if (live && !replace) throw new Error('live_game');
+      if (live) live.live = false;
+      const g = { id: wm.next++, version: 1, live: true, winner: null, started_by: 0, created_at: now(), updated_at: now(), state: structuredClone(state) };
+      wm.games.push(g);
+      return (await this.wmState()).game;
+    },
+    async wmPut(id, version, state, end = false) {
+      const g = wm.games.find((x) => x.id === id);
+      if (!g) throw new Error('no_game');
+      const view = () => ({ ...g, state: structuredClone(g.state), players: g.state.players.map(({ id: i, name, bot, blooms }) => ({ id: i, name, bot, blooms })) });
+      if (!g.live || g.version !== version) return { ok: false, game: view() };
+      const over = end || state.phase === 'over';
+      Object.assign(g, { state: structuredClone(state), version: g.version + 1, live: !over, updated_at: now(), winner: over && Number.isInteger(state.winner) ? state.players[state.winner].id : null });
+      return { ok: true, game: view() };
+    },
     async hqDelete(qid) { const i = hq.findIndex((x) => x.id === qid && x.from_slot === 0 && !x.answered_at); if (i >= 0) hq.splice(i, 1); },
     async nudge() {},
     connect(holeId, slot, handlers) { on = handlers; setTimeout(() => { on.status?.('SUBSCRIBED'); on.presence?.({ 0: [{ slot: 0 }], 1: [{ slot: 1 }] }); }, 300); },

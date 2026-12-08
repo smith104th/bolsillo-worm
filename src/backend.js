@@ -172,6 +172,10 @@ export function supabaseBackend(cfg) {
     flState: (fallback = null) => rpc('wh_fl_state', { p_fallback: fallback }),
     // round 1 = the day's word (sent without p_round, the same call as before rounds existed)
     flGuess: (day, n, guess, round = 1) => rpc('wh_fl_guess', round > 1 ? { p_day: day, p_n: n, p_guess: guess, p_round: round } : { p_day: day, p_n: n, p_guess: guess }),
+    // Worman (Dec 8): the live game, finished ones, and saving a move onto the version you last saw
+    wmState: () => rpc('wh_wm_state'),
+    wmNew: (state, replace = false) => rpc('wh_wm_new', { p_state: state, p_replace: replace }),
+    wmPut: (id, version, state, end = false) => rpc('wh_wm_put', { p_id: id, p_version: version, p_state: state, p_end: end }),
     // asks the words function to fetch the NYT answer; { ready } = today's is in
     async flWords() {
       const { data, error } = await sb.functions.invoke('words', { body: {} });

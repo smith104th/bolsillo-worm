@@ -80,6 +80,15 @@ function compose(kind: string, me: any, extra: any = {}) {
         : { title: extra.solved ? `${n} got ${what} in ${extra.n}` : `${n} didn't get ${what}`, body: `Your turn. ${n}'s grid stays hidden till you've played.` };
     }
     case "garabato": return { title: `${n} wants to play Garabato ✏️`, body: "Come draw. They're waiting in Games." };
+    // Worman (Dec 8): the garden board game. extra.what = start | turn | offer | over
+    case "worman": switch (extra.what) {
+      case "start": return { title: `${n} started a game of Worman 🪱`, body: extra.bots ? `With ${extra.bots}. Pick your first patch.` : "Pick your first patch." };
+      case "offer": return { title: `${n} wants to swap in Worman`, body: extra.text || "Say yes or no." };
+      case "over":  return extra.you
+        ? { title: "You won Worman 🌹", body: `${extra.blooms ?? ""}${extra.blooms ? " Blooms. " : ""}${n} says well dug.` }
+        : { title: `${extra.winner ?? n} won Worman`, body: extra.blooms ? `With ${extra.blooms} Blooms.` : "Rematch?" };
+      default:      return { title: "Your turn in Worman 🪱", body: extra.text || `${n} just moved.` };
+    }
     default:        return { title: "Something moved in your pocket", body: `From ${n}.` };
   }
 }
@@ -106,7 +115,7 @@ Deno.serve(async (req) => {
     if (!them?.push?.endpoint) return json({ sent: false, reason: "no_subscription" });
 
     await vapid();
-    const msg = { ...compose(kind, me, extra ?? {}), kind, tag: `${kind}-${Date.now()}`, ...(kind === "daily" && extra?.late ? { go: "soil" } : {}) };
+    const msg = { ...compose(kind, me, extra ?? {}), kind, tag: kind === "worman" ? "worman" : `${kind}-${Date.now()}`, ...(kind === "daily" && extra?.late ? { go: "soil" } : {}) };
     try {
       await webpush.sendNotification(them.push, JSON.stringify(msg), { TTL: kind === "garabato" ? 600 : 60 * 60 * 24, urgency: kind === "ring" || kind === "garabato" ? "high" : "normal" });
       return json({ sent: true });

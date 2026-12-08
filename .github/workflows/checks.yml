@@ -37,6 +37,8 @@ jobs:
         run: node test/events.test.mjs
       - name: Garabato rules
         run: node test/garabato.test.mjs
+      - name: Worman rules and bots
+        run: node test/worman.test.mjs
       - name: Today and Soil rows on the phone
         run: node test/dailies.test.mjs
       - name: Media function
