@@ -25,7 +25,7 @@ import { GamesPage, GameStack, GAMES_BOTTOM } from './games.js';
 import { cache, offlineError } from './cache.js';
 import { EVENT_CAP, COMPOST_H, trimEvents as keepEvents } from './events.js';
 import { Dailies } from './dailies.js';
-import { together, seen } from './together.js';
+import { together, seen, visit } from './together.js';
 
 const S = { hole: null, members: [], events: [], slot: 0, online: false, weather: null, planted: new Map(), shelf: new Map(), stashed: new Set(store('stashed') || []) };
 const dailyFns = new Set();
@@ -43,7 +43,7 @@ const app = {
   get backend() { return backend; },
   get pocket() { return pocket; },
   me: () => S.members.find((m) => m.slot === S.slot),
-  them: () => seen(S.members.find((m) => m.slot !== S.slot)), // in Medellín during the visit (together.js)
+  them: () => seen(S.members.find((m) => m.slot !== S.slot)), // in the visit's city during a visit (together.js)
   slot: () => S.slot,
   today: () => dayIn(S.members.find((m) => m.slot === 0)?.place?.tz || 'UTC'),
   dayOf: (iso) => dayIn(S.members.find((m) => m.slot === 0)?.place?.tz || 'UTC', new Date(iso)),
@@ -867,22 +867,23 @@ function celebrateTunnel(p) {
   pocket.burst('heart', pocket.W / 2, pocket.H / 2, 30); pocket.flash = 1; sfx.knot(); buzz([40, 60, 40, 60, 200]);
 }
 
-// ─────────────────────────────────────────────── Medellín (together.js)
-// From noon on Nov 26 until the visit ends both worms share the pocket and both headers say
-// Medellín. Checked on open and every 5 s, so noon arrives on its own while the app is open.
+// ─────────────────────────────────────────────── visits (together.js)
+// While a visit is on both worms share the pocket and both headers say its city. Checked on open
+// and every 5 s, so the start arrives on its own while the app is open.
 let wasTogether = null;
 function applyTogether(first) {
   const on = together();
   if (on === wasTogether) return;
-  const opening = wasTogether === false || (first && on && !store('togetherSeen'));
+  const v = visit(), seenKey = `togetherSeen:${v?.key}`;
+  const opening = wasTogether === false || (first && on && !store(seenKey));
   wasTogether = on;
   if (!pocket) return;
   pocket.setLive((S.online || on) && !!app.them());
   S.weather = null; loadWeather();
   updateSky(); updateAsleep(); renderHeader();
   if (on && opening) {
-    store('togetherSeen', true);
-    setTimeout(() => { toast(`Same pocket. Welcome to Medellín, ${app.them()?.name || 'you two'}.`, { tone: 'love', ms: 6000 }); buzz([15, 50, 15, 50, 30]); sfx.chime(); pocket.skyBurst('heart', 14); }, 1400);
+    store(seenKey, true);
+    setTimeout(() => { toast(`Same pocket. You're both in ${v?.place.city || 'one place'} now.`, { tone: 'love', ms: 6000 }); buzz([15, 50, 15, 50, 30]); sfx.chime(); pocket.skyBurst('heart', 14); }, 1400);
   }
 }
 
