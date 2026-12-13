@@ -9,10 +9,8 @@
     "test:media": "node supabase/test/media.test.mjs",
     "test:words": "node supabase/test/words.test.mjs",
     "test:events": "node test/events.test.mjs",
-    "test:garabato": "node test/garabato.test.mjs",
     "test:dailies": "node test/dailies.test.mjs",
-    "test:walk": "node build.mjs && node test/walk.test.mjs",
-    "test:worman": "node test/worman.test.mjs"
+    "test:walk": "node build.mjs && node test/walk.test.mjs"
   },
   "author": "",
   "license": "ISC",
