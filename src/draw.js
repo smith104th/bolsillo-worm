@@ -104,8 +104,9 @@ export function makeSky(W, H, dpr, pal = SKY) {
 // shallow arc like over the AFA crest (Manu, Dec 13). Sprayed, not drawn: a wide soft haze, then
 // a speckle of fine dots thickest at the middle of each star, so they sit in the denim.
 function campeones(x, W, H, dpr, night = 0) {
-  const r = Math.min(W * 0.075, 34), gap = r * 2.7, cx = W / 2, cy = Math.max(H * 0.2, 120);
-  const rnd = seeded(1986), a = 0.13 - night * 0.03;
+  const r = Math.min(W * 0.085, 38), gap = r * 2.7, cx = W / 2, cy = H * 0.46; // mid-screen, clear of the header
+  const rnd = seeded(1986), day = night < 0.5, a = day ? 0.26 : 0.11;
+  const tint = day ? '255,214,92' : '255,250,235'; // soft yellow by day (Manu, Dec 13), cream at night
   const starPath = (c, px, py, R) => {
     c.beginPath();
     for (let k = 0; k < 10; k++) { const ang = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? R * 0.45 : R; c.lineTo(px + Math.cos(ang) * rr, py + Math.sin(ang) * rr); }
@@ -124,12 +125,12 @@ function campeones(x, W, H, dpr, night = 0) {
     // shadow (shadows ignore the transform, so offsets and blur are in device pixels)
     for (const [blur, alpha, size] of [[r * 0.9, a * 1.1, 1.15], [r * 0.18, a * 1.5, 1]]) {
       x.save();
-      x.shadowColor = `rgba(255,250,235,${alpha})`; x.shadowBlur = blur * dpr; x.shadowOffsetX = W * 4 * dpr;
+      x.shadowColor = `rgba(${tint},${alpha})`; x.shadowBlur = blur * dpr; x.shadowOffsetX = W * 4 * dpr;
       x.fillStyle = '#000'; starPath(x, px - W * 4, py, r * size); x.fill();
       x.restore();
     }
     // the spray
-    x.fillStyle = '#FFFBEF';
+    x.fillStyle = `rgb(${tint})`;
     for (let n = 0; n < 900; n++) {
       const ddx = (rnd() * 2 - 1) * r * 1.3, ddy = (rnd() * 2 - 1) * r * 1.3, k = inside(ddx, ddy, r);
       const p = k > 0 ? 0.35 + 0.65 * k : Math.max(0, 0.35 + k * 2.2); // fades past the edge
