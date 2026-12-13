@@ -2,7 +2,7 @@
 import { clamp, rand, hash } from './util.js';
 import { mixHex } from './draw.js';
 import { dab, band, drawEmoji } from './brush.js';
-import { colombiaOn, wornAcc } from './together.js';
+import { wornAcc } from './together.js';
 
 export const COLORS = {
   lombriz: { label: 'Rosa',    body: '#F2A1A6', dark: '#DE6B72', light: '#FCD6D3', saddle: '#EA8A91', spot: '#E0606A', nose: '#E04A4F' },
@@ -20,9 +20,10 @@ export const PATTERNS = { rings: 'Rings', stripes: 'Stripes', spots: 'Spots', om
 export const ACCESSORIES = {
   none: 'Nothing', cap: 'Cap', beanie: 'Beanie', bow: 'Bow', glasses: 'Glasses', mustache: 'Mustache',
   flower: 'Daisy', tophat: 'Top hat', pearls: 'Pearls', headphones: 'Headphones', crown: 'Crown', scarf: 'Scarf',
+  boina: 'Boina',
 };
-// the list the pickers show: the sombrero vueltiao joins from noon on Nov 26 (together.js)
-export const accessories = () => (colombiaOn() ? { ...ACCESSORIES, vueltiao: 'Vueltiao' } : ACCESSORIES);
+// the list the pickers show (the vueltiao left it on Dec 13; a worm still wearing it keeps it drawn)
+export const accessories = () => ACCESSORIES;
 export const DEFAULT_DESIGN = { name: '', color: 'lombriz', pattern: 'rings', acc: 'none' };
 
 // Worms stay small and cute (Manu, Nov 10: "a 16-inch worm is like a snake"). Length is in
@@ -479,6 +480,20 @@ export class Worm {
       ctx.strokeStyle = black; ctx.lineWidth = R * 0.04; ctx.beginPath();
       for (let i = 0; i <= 6; i++) { const xx = -cw * 0.82 + (i / 6) * cw * 1.64, yy = -ch * 0.42 + (i % 2 ? -1 : 1) * R * 0.05; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
       ctx.stroke();
+      ctx.restore();
+    } else if (acc === 'boina') {
+      // a black boina, tilted toward where the worm faces, with its little stem on top
+      const wool = '#24262E', hi = '#3A3D48';
+      ctx.save(); ctx.translate(side * R * 0.08, -R * 0.66); ctx.rotate(side * 0.16);
+      ctx.fillStyle = wool; ctx.beginPath(); ctx.ellipse(0, R * 0.02, R * 0.62, R * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-R * 0.62, R * 0.02);
+      ctx.bezierCurveTo(-R * 1.0, -R * 0.2, -R * 0.55, -R * 0.62, side * R * 0.15, -R * 0.56);
+      ctx.bezierCurveTo(R * 0.9, -R * 0.5, R * 1.02, -R * 0.12, R * 0.62, R * 0.02);
+      ctx.closePath(); ctx.fill();
+      dab(ctx, hi, -side * R * 0.25, -R * 0.36, R * 0.22, 'soft', 0.7);
+      ctx.strokeStyle = '#17181E'; ctx.lineWidth = R * 0.07; ctx.beginPath(); ctx.ellipse(0, R * 0.02, R * 0.6, R * 0.13, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+      ctx.strokeStyle = wool; ctx.lineWidth = R * 0.1; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(side * R * 0.12, -R * 0.56); ctx.lineTo(side * R * 0.14, -R * 0.74); ctx.stroke();
       ctx.restore();
     } else if (acc === 'headphones') {
       dab(ctx, '#EDBE3F', -R * 1.0, R * 0.02, R * 0.26); dab(ctx, '#EDBE3F', R * 1.0, R * 0.02, R * 0.26);

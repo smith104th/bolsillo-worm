@@ -34,7 +34,7 @@ export function feedSheet(app) {
   const s = sheet(`Feed ${w.name || 'them'}`, [
     h('div.meters', careLine('Fed', them?.fed_at, 20, 'hungry'), careLine('Misted', them?.misted_at, 18, 'dry'), careLine('Petted', them?.petted_at, 12, 'lonely')),
     h('h3', 'Pick a crumb'),
-    h('div.foods', Object.entries(foods()).map(([k, label]) => h('button.food', { type: 'button', onclick: () => { s.close(); app.feed(k); } }, foodCanvas(k), h('span', label.replace(/^(a bite of|a bit of|a slice of|some|an?) /, ''))))),
+    h('div.foods', Object.entries(foods()).map(([k, label]) => h('button.food', { type: 'button', onclick: () => { s.close(); app.feed(k); } }, foodCanvas(k), h('span', label.replace(/^(a bite of|a bit of|a slice of|a spoon of|a sip of|some|an?) /, ''))))),
     btn([icon('mist'), ' Mist them'], () => { s.close(); app.mist(); }, 'primary wide'),
     h('p.small.muted.center', 'Stroke the worm to pet it. Tap its head to boop.'),
   ], { pullAnywhere: true });
@@ -283,7 +283,7 @@ export function peekSheet(app) {
 
 export function editWorm(app) {
   const d = { ...(app.me()?.worm || {}) };
-  // during the visit the worm wears the vueltiao (together.js): show that as picked, and only
+  // the worm wears the boina (together.js): show that as picked, and only
   // save a new pick (with accAt, so it wins over the costume) if they tap one
   const savedAcc = d.acc; let accTouched = false;
   d.acc = wornAcc(d);
