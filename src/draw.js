@@ -4,7 +4,6 @@ import { seeded, hash } from './util.js';
 import { drawEmoji } from './brush.js';
 import { envelopeImage, iconShadow, noShadow, roundRect, drawGlyphTile, trinketEmoji, drawRecord } from './icons.js';
 import { PROVIDERS } from './music.js';
-import { FOOD_SET } from './together.js';
 
 
 // ── light-wash denim, flat color + woven texture ─────────────
@@ -89,6 +88,7 @@ export function makeSky(W, H, dpr, pal = SKY) {
   bloom(W * 0.22, H * 0.78, W * 0.95, pal.bottom, 0.5 - night * 0.2);
   bloom(W * 0.85, H * 0.18, W * 0.8, pal.top, 0.35);
   if (night > 0) bloom(W * 0.8, H * 0.12, W * 0.45, '#C9D8FF', 0.1 * night); // a little moonlight
+  campeones(x, W, H, dpr, night);
   // fine grain
   x.setTransform(1, 0, 0, 1, 0, 0);
   const img = x.getImageData(0, 0, c.width, c.height), d = img.data;
@@ -98,6 +98,48 @@ export function makeSky(W, H, dpr, pal = SKY) {
   }
   x.putImageData(img, 0, 0);
   return c;
+}
+
+// Three faint airbrushed stars, one for each World Cup Argentina won (1978, 1986, 2022), in a
+// shallow arc like over the AFA crest (Manu, Dec 13). Sprayed, not drawn: a wide soft haze, then
+// a speckle of fine dots thickest at the middle of each star, so they sit in the denim.
+function campeones(x, W, H, dpr, night = 0) {
+  const r = Math.min(W * 0.075, 34), gap = r * 2.7, cx = W / 2, cy = Math.max(H * 0.2, 120);
+  const rnd = seeded(1986), a = 0.13 - night * 0.03;
+  const starPath = (c, px, py, R) => {
+    c.beginPath();
+    for (let k = 0; k < 10; k++) { const ang = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? R * 0.45 : R; c.lineTo(px + Math.cos(ang) * rr, py + Math.sin(ang) * rr); }
+    c.closePath();
+  };
+  const inside = (dx, dy, R) => { // distance-ish test against the star outline, 1 = center, 0 = edge
+    const ang = Math.atan2(dy, dx) + Math.PI / 2, seg = Math.PI / 5;
+    let t = ((ang % (2 * seg)) + 2 * seg) % (2 * seg); t = Math.abs(t - seg) / seg; // 0 at an inner corner, 1 at a tip
+    const edge = R * (0.45 + 0.55 * t ** 1.6);
+    return 1 - Math.hypot(dx, dy) / edge;
+  };
+  x.save();
+  for (const [i, dy] of [[-1, 0.22], [0, 0], [1, 0.22]]) {
+    const px = cx + i * gap, py = cy + dy * r;
+    // the haze and the body: the star's own shape, pushed off-canvas and brought back as a blurred
+    // shadow (shadows ignore the transform, so offsets and blur are in device pixels)
+    for (const [blur, alpha, size] of [[r * 0.9, a * 1.1, 1.15], [r * 0.18, a * 1.5, 1]]) {
+      x.save();
+      x.shadowColor = `rgba(255,250,235,${alpha})`; x.shadowBlur = blur * dpr; x.shadowOffsetX = W * 4 * dpr;
+      x.fillStyle = '#000'; starPath(x, px - W * 4, py, r * size); x.fill();
+      x.restore();
+    }
+    // the spray
+    x.fillStyle = '#FFFBEF';
+    for (let n = 0; n < 900; n++) {
+      const ddx = (rnd() * 2 - 1) * r * 1.3, ddy = (rnd() * 2 - 1) * r * 1.3, k = inside(ddx, ddy, r);
+      const p = k > 0 ? 0.35 + 0.65 * k : Math.max(0, 0.35 + k * 2.2); // fades past the edge
+      if (rnd() > p) continue;
+      x.globalAlpha = a * (0.5 + rnd() * 0.9);
+      x.beginPath(); x.arc(px + ddx, py + ddy, 0.35 + rnd() * 0.75, 0, 7); x.fill();
+    }
+    x.globalAlpha = 1;
+  }
+  x.restore();
 }
 
 // hand-sewn running stitch along a path, with a little wobble
@@ -160,30 +202,26 @@ export function lipsSVG(color = '#C41E3A') {
 }
 
 // ── food ─────────────────────────────────────────────────────
-// Menus. 'casa' is on since Dec 2 (Manu): the Buenos Aires set with an arepa bite in the apple
-// peel's slot. 'classic' (archived Nov 26) and 'colombia' (Nov 26 to Dec 2) stay here. Switch with
-// FOOD_SET in together.js. Every set keeps its names so old feed messages still read right.
+// Only Argentine food since Dec 13 (Manu, with Vio flying to Buenos Aires). The older menus
+// (classic, casa, Colombia) are gone; their names stay in RETIRED_FOODS so old feed messages
+// still read right.
 export const FOOD_SETS = {
-  casa: {
-    medialuna: 'a medialuna crumb', alfajor: 'a bite of alfajor', frutilla: 'a strawberry',
-    arepa: 'a bite of arepa', galletita: 'a cookie crumb', arroz: 'a bit of white rice',
-    empanada: 'an empanada corner', hoja: 'a fresh leaf', pochoclo: 'some popcorn',
-  },
-  classic: {
-    medialuna: 'a medialuna crumb', alfajor: 'a bite of alfajor', frutilla: 'a strawberry',
-    manzana: 'an apple peel', galletita: 'a cookie crumb', arroz: 'a bit of white rice',
-    empanada: 'an empanada corner', hoja: 'a fresh leaf', pochoclo: 'some popcorn',
-  },
-  colombia: {
-    arepa: 'a bite of arepa', bunuelo: 'a buñuelo', pandebono: 'a pandebono', patacon: 'a patacón',
-    empanadaco: 'an empanada', mango: 'a slice of mango biche', bocadillo: 'a bit of bocadillo',
-    oblea: 'a bite of oblea', granadilla: 'some granadilla',
+  argentina: {
+    medialuna: 'a medialuna crumb', alfajor: 'a bite of alfajor', empanada: 'an empanada corner',
+    choripan: 'a bite of choripán', dulce: 'a spoon of dulce de leche', mate: 'a sip of mate',
+    milanesa: 'a milanesa corner', provoleta: 'a bit of provoleta', chocotorta: 'a bite of chocotorta',
   },
 };
-export const foods = () => FOOD_SETS[FOOD_SET] || FOOD_SETS.casa;
-export const FOODS = FOOD_SETS.classic; // kept for old imports
-const RETIRED_FOODS = { banana: 'a bit of banana', cafe: 'coffee grounds' };
-export const foodName = (k) => FOOD_SETS.casa[k] || FOOD_SETS.colombia[k] || FOOD_SETS.classic[k] || RETIRED_FOODS[k] || 'a crumb';
+export const foods = () => FOOD_SETS.argentina;
+export const FOODS = FOOD_SETS.argentina; // kept for old imports
+const RETIRED_FOODS = {
+  banana: 'a bit of banana', cafe: 'coffee grounds', frutilla: 'a strawberry', manzana: 'an apple peel',
+  galletita: 'a cookie crumb', arroz: 'a bit of white rice', hoja: 'a fresh leaf', pochoclo: 'some popcorn',
+  arepa: 'a bite of arepa', bunuelo: 'a buñuelo', pandebono: 'a pandebono', patacon: 'a patacón',
+  empanadaco: 'an empanada', mango: 'a slice of mango biche', bocadillo: 'a bit of bocadillo',
+  oblea: 'a bite of oblea', granadilla: 'some granadilla',
+};
+export const foodName = (k) => FOOD_SETS.argentina[k] || RETIRED_FOODS[k] || 'a crumb';
 export function drawFood(x, kind, s = 10) {
   x.save();
   switch (kind) {
@@ -199,135 +237,76 @@ export function drawFood(x, kind, s = 10) {
       x.fillStyle = '#7A4A33'; x.beginPath(); x.arc(-s * 0.2, -s * 0.2, s * 0.35, 0, 7); x.fill();
       x.fillStyle = '#5B3524'; x.beginPath(); x.moveTo(s * 0.3, -s); x.lineTo(s * 1.1, -s * 0.2); x.lineTo(s * 1.1, -s); x.fill();
       break;
-    case 'frutilla':
-      x.fillStyle = '#E23D45'; x.beginPath(); x.moveTo(0, s * 1.1); x.bezierCurveTo(-s * 1.2, s * 0.2, -s * 0.9, -s * 0.8, 0, -s * 0.7); x.bezierCurveTo(s * 0.9, -s * 0.8, s * 1.2, s * 0.2, 0, s * 1.1); x.fill();
-      x.fillStyle = '#FCE38A'; for (let i = 0; i < 7; i++) { x.fillRect(Math.sin(i * 2.3) * s * 0.5, Math.cos(i * 1.7) * s * 0.4, 1.2, 1.6); }
-      x.fillStyle = '#4C9A4A'; x.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.5; x.ellipse(Math.cos(a) * s * 0.25, -s * 0.7 + Math.sin(a) * s * 0.15, s * 0.35, s * 0.12, a, 0, 7); } x.fill();
-      break;
-    case 'manzana':
-      x.strokeStyle = '#C93A35'; x.lineWidth = s * 0.45; x.lineCap = 'round';
-      x.beginPath(); x.arc(0, 0, s * 0.8, 0.2, 3.6); x.stroke();
-      x.strokeStyle = '#F6E9C8'; x.lineWidth = s * 0.18; x.beginPath(); x.arc(0, 0, s * 0.62, 0.3, 3.5); x.stroke();
-      break;
-    case 'galletita':
-      x.fillStyle = '#D8A55E'; x.beginPath(); for (let k = 0; k < 9; k++) { const a = (k / 9) * 7, r = s * (0.85 + (k % 2) * 0.15); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill();
-      x.fillStyle = '#5B3524'; for (const [a, b] of [[-0.3, -0.3], [0.35, 0.1], [-0.1, 0.45], [0.3, -0.45]]) { x.beginPath(); x.arc(a * s, b * s, s * 0.13, 0, 7); x.fill(); }
-      break;
-    case 'arroz': {
-      // a little mound of white rice: slim grains piled from the bottom up
-      const grains = [[-0.72, 0.46, 0.35], [-0.34, 0.54, -0.15], [0.06, 0.52, 0.3], [0.46, 0.5, -0.4], [0.8, 0.4, 0.2],
-        [-0.52, 0.16, -0.55], [-0.14, 0.2, 0.25], [0.26, 0.16, -0.2], [0.6, 0.12, 0.6],
-        [-0.3, -0.14, 0.45], [0.1, -0.16, -0.35], [0.44, -0.18, 0.1], [-0.08, -0.46, 0.2], [0.26, -0.48, -0.5]];
-      for (const [gx, gy, a] of grains) {
-        x.save(); x.translate(gx * s, gy * s); x.rotate(a);
-        x.fillStyle = '#FFFFFF'; x.strokeStyle = '#E3DCCD'; x.lineWidth = Math.max(0.5, s * 0.045);
-        x.beginPath(); x.ellipse(0, 0, s * 0.27, s * 0.11, 0, 0, 7); x.fill(); x.stroke();
-        x.restore();
-      }
-      break;
-    }
     case 'empanada':
       x.fillStyle = '#D79B4F'; x.beginPath(); x.arc(0, s * 0.3, s, Math.PI, 0); x.closePath(); x.fill();
       x.fillStyle = '#B9772E'; for (let k = 0; k < 7; k++) { const a = Math.PI + (k / 6) * Math.PI; x.beginPath(); x.arc(Math.cos(a) * s * 0.95, s * 0.3 + Math.sin(a) * s * 0.95, s * 0.17, 0, 7); x.fill(); }
       break;
-    case 'hoja':
-      leafShape(x, s * 1.2, '#6DAA4F', '#4E8536');
-      break;
-    // ── Colombia
-    case 'arepa': {
-      // a white corn arepa off the grill: pale disc, toasted marks, a pat of butter melting
-      x.fillStyle = '#F3E6C2'; x.strokeStyle = '#D9BF84'; x.lineWidth = Math.max(0.6, s * 0.08);
-      x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill(); x.stroke();
-      x.fillStyle = 'rgba(160,104,40,0.55)'; for (const [a, b, r] of [[-0.4, -0.3, 0.2], [0.35, 0.05, 0.24], [-0.05, 0.45, 0.17], [0.4, -0.5, 0.12]]) { x.beginPath(); x.ellipse(a * s, b * s, r * s, r * s * 0.7, 0.5, 0, 7); x.fill(); }
-      x.fillStyle = '#FFE27A'; x.beginPath(); x.ellipse(-s * 0.05, -s * 0.08, s * 0.3, s * 0.22, -0.3, 0, 7); x.fill();
-      break;
-    }
-    case 'bunuelo': {
-      // a round golden buñuelo with a shiny side
-      const g = x.createRadialGradient(-s * 0.35, -s * 0.35, s * 0.1, 0, 0, s);
-      g.addColorStop(0, '#F7C566'); g.addColorStop(0.7, '#D9922F'); g.addColorStop(1, '#B06E1E');
-      x.fillStyle = g; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill();
-      x.fillStyle = 'rgba(120,70,20,0.35)'; for (const [a, b] of [[0.3, 0.3], [-0.2, 0.5], [0.5, -0.1], [0.05, 0.05]]) { x.beginPath(); x.arc(a * s, b * s, s * 0.07, 0, 7); x.fill(); }
-      x.fillStyle = 'rgba(255,245,215,0.75)'; x.beginPath(); x.ellipse(-s * 0.38, -s * 0.42, s * 0.22, s * 0.13, -0.6, 0, 7); x.fill();
+    case 'choripan': {
+      // a crusty pan francés split open, the chorizo poking out both ends, a stripe of chimichurri
+      x.save(); x.rotate(-0.25);
+      x.fillStyle = '#9C3A22'; x.beginPath(); x.ellipse(0, 0, s * 1.15, s * 0.3, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,190,150,0.45)'; x.beginPath(); x.ellipse(-s * 0.2, -s * 0.1, s * 0.6, s * 0.07, 0, 0, 7); x.fill();
+      x.fillStyle = '#DDA35A'; x.beginPath(); x.ellipse(0, s * 0.2, s * 0.92, s * 0.36, 0, 0, Math.PI); x.fill();
+      x.beginPath(); x.ellipse(0, -s * 0.14, s * 0.92, s * 0.34, 0, Math.PI, 0); x.fill();
+      x.strokeStyle = '#B97A34'; x.lineWidth = Math.max(0.6, s * 0.07);
+      for (const k of [-0.4, 0, 0.4]) { x.beginPath(); x.moveTo(k * s - s * 0.1, -s * 0.38); x.lineTo(k * s + s * 0.12, -s * 0.22); x.stroke(); }
+      x.fillStyle = '#4F8A32'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc((-0.6 + k * 0.2) * s, (k % 2 ? -0.02 : 0.04) * s, s * 0.07, 0, 7); x.fill(); }
+      x.restore();
       break;
     }
-    case 'pandebono': {
-      // a puffy cheese bread, cracked on top
-      x.fillStyle = '#EDB45A'; x.beginPath(); x.arc(0, s * 0.08, s * 0.98, 0, 7); x.fill();
-      x.fillStyle = '#F6D58F'; x.beginPath(); x.arc(-s * 0.08, -s * 0.06, s * 0.78, 0, 7); x.fill();
-      x.strokeStyle = '#C98A33'; x.lineWidth = Math.max(0.7, s * 0.09); x.lineCap = 'round';
-      x.beginPath(); x.moveTo(-s * 0.45, -s * 0.15); x.quadraticCurveTo(-s * 0.05, -s * 0.35, s * 0.4, -s * 0.05); x.stroke();
-      x.beginPath(); x.moveTo(-s * 0.1, -s * 0.24); x.lineTo(s * 0.05, s * 0.18); x.stroke();
+    case 'dulce': {
+      // a spoon heaped with dulce de leche, a drip running off the side
+      x.save(); x.rotate(-0.5);
+      x.fillStyle = '#C9CED6'; x.beginPath(); x.roundRect ? x.roundRect(s * 0.35, -s * 0.09, s * 0.95, s * 0.18, s * 0.09) : x.rect(s * 0.35, -s * 0.09, s * 0.95, s * 0.18); x.fill();
+      x.fillStyle = '#B8BEC8'; x.beginPath(); x.ellipse(-s * 0.15, 0, s * 0.62, s * 0.46, 0, 0, 7); x.fill();
+      x.fillStyle = '#A0602B'; x.beginPath(); x.ellipse(-s * 0.18, -s * 0.06, s * 0.56, s * 0.4, 0, 0, 7); x.fill();
+      x.fillStyle = '#C07A3A'; x.beginPath(); x.ellipse(-s * 0.22, -s * 0.12, s * 0.38, s * 0.24, 0, 0, 7); x.fill();
+      x.fillStyle = '#A0602B'; x.beginPath(); x.ellipse(-s * 0.2, s * 0.44, s * 0.1, s * 0.2, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,235,200,0.75)'; x.beginPath(); x.ellipse(-s * 0.36, -s * 0.2, s * 0.14, s * 0.06, -0.3, 0, 7); x.fill();
+      x.restore();
       break;
     }
-    case 'patacon': {
-      // a flattened fried plantain: wobbly golden disc with crinkled edges
-      x.fillStyle = '#E4AE3C'; x.beginPath();
-      for (let k = 0; k <= 14; k++) { const a = (k / 14) * Math.PI * 2, r = s * (0.92 + ((k * 37) % 5) * 0.03); k ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    case 'mate': {
+      // a gourd with its bombilla and a little mound of green yerba
+      x.strokeStyle = '#C9CED6'; x.lineWidth = Math.max(1, s * 0.13); x.lineCap = 'round';
+      x.beginPath(); x.moveTo(s * 0.05, -s * 0.2); x.lineTo(s * 0.55, -s * 1.15); x.stroke();
+      x.fillStyle = '#7A4A2A'; x.beginPath(); x.moveTo(-s * 0.55, -s * 0.38); x.bezierCurveTo(-s * 1.05, s * 0.2, -s * 0.6, s * 1.05, 0, s * 1.05);
+      x.bezierCurveTo(s * 0.6, s * 1.05, s * 1.05, s * 0.2, s * 0.55, -s * 0.38); x.closePath(); x.fill();
+      x.fillStyle = '#5C341C'; x.fillRect(-s * 0.72, s * 0.12, s * 1.44, s * 0.14);
+      x.fillStyle = '#6F9A3B'; x.beginPath(); x.ellipse(0, -s * 0.38, s * 0.56, s * 0.16, 0, 0, 7); x.fill();
+      x.fillStyle = '#C9CED6'; x.beginPath(); x.arc(s * 0.55, -s * 1.15, s * 0.1, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,230,200,0.35)'; x.beginPath(); x.ellipse(-s * 0.45, s * 0.45, s * 0.12, s * 0.28, 0.2, 0, 7); x.fill();
+      break;
+    }
+    case 'milanesa': {
+      // a breaded cutlet with a lemon wedge
+      x.fillStyle = '#C98B3A'; x.beginPath();
+      for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2, r = s * (1 + 0.08 * Math.sin(k * 2.7)); const px = Math.cos(a) * r * 1.05, py = Math.sin(a) * r * 0.72; k ? x.lineTo(px, py) : x.moveTo(px, py); }
       x.closePath(); x.fill();
-      x.fillStyle = '#F4CF6B'; x.beginPath(); x.arc(0, 0, s * 0.62, 0, 7); x.fill();
-      x.fillStyle = 'rgba(170,110,30,0.5)'; for (const [a, b] of [[-0.3, -0.2], [0.25, 0.25], [0.2, -0.35], [-0.25, 0.3]]) { x.beginPath(); x.arc(a * s, b * s, s * 0.08, 0, 7); x.fill(); }
-      x.fillStyle = '#FFFFFF'; for (const [a, b] of [[-0.1, 0.05], [0.35, -0.05], [-0.4, 0.1]]) x.fillRect(a * s, b * s, Math.max(1, s * 0.07), Math.max(1, s * 0.07));
+      x.fillStyle = '#E2AC55'; x.beginPath(); x.ellipse(-s * 0.08, -s * 0.06, s * 0.82, s * 0.52, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(150,90,30,0.45)'; for (let k = 0; k < 10; k++) { x.beginPath(); x.arc(Math.sin(k * 2.3) * s * 0.6, Math.cos(k * 1.9) * s * 0.35, s * 0.06, 0, 7); x.fill(); }
+      x.fillStyle = '#F4D94A'; x.beginPath(); x.moveTo(s * 0.55, s * 0.55); x.arc(s * 0.55, s * 0.55, s * 0.45, Math.PI * 1.05, Math.PI * 1.55); x.closePath(); x.fill();
+      x.fillStyle = '#FBF0A0'; x.beginPath(); x.moveTo(s * 0.55, s * 0.55); x.arc(s * 0.55, s * 0.55, s * 0.34, Math.PI * 1.08, Math.PI * 1.52); x.closePath(); x.fill();
       break;
     }
-    case 'empanadaco': {
-      // the yellow corn kind, fried crisp, crimped with a fork
-      x.fillStyle = '#E9A62B'; x.beginPath(); x.arc(0, s * 0.3, s, Math.PI, 0); x.closePath(); x.fill();
-      x.fillStyle = '#F6C653'; x.beginPath(); x.arc(0, s * 0.3, s * 0.78, Math.PI, 0); x.closePath(); x.fill();
-      x.strokeStyle = '#B9771D'; x.lineWidth = Math.max(0.6, s * 0.06);
-      for (let k = 0; k <= 8; k++) { const a = Math.PI + (k / 8) * Math.PI; x.beginPath(); x.moveTo(Math.cos(a) * s * 0.82, s * 0.3 + Math.sin(a) * s * 0.82); x.lineTo(Math.cos(a) * s * 0.98, s * 0.3 + Math.sin(a) * s * 0.98); x.stroke(); }
+    case 'provoleta': {
+      // a round of grilled provolone, bubbly gold, crisp edges, oregano on top
+      x.fillStyle = '#B9762C'; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill();
+      x.fillStyle = '#F2CF6A'; x.beginPath(); x.arc(0, 0, s * 0.84, 0, 7); x.fill();
+      x.fillStyle = 'rgba(200,120,40,0.55)'; for (const [a, b, r] of [[-0.35, -0.3, 0.18], [0.3, 0.2, 0.22], [0.1, -0.45, 0.12], [-0.3, 0.38, 0.14], [0.5, -0.2, 0.1]]) { x.beginPath(); x.arc(a * s, b * s, r * s, 0, 7); x.fill(); }
+      x.fillStyle = '#4F7A2E'; for (let k = 0; k < 8; k++) x.fillRect(Math.sin(k * 2.9) * s * 0.55, Math.cos(k * 2.1) * s * 0.5, Math.max(1, s * 0.08), Math.max(1, s * 0.08));
       break;
     }
-    case 'mango': {
-      // a slice of green mango biche with salt and a squeeze of lime
-      x.fillStyle = '#9CC93E'; x.beginPath(); x.moveTo(-s, s * 0.5); x.quadraticCurveTo(-s * 0.2, -s * 1.1, s, -s * 0.2); x.quadraticCurveTo(s * 0.2, s * 0.3, -s, s * 0.5); x.fill();
-      x.fillStyle = '#E4F08F'; x.beginPath(); x.moveTo(-s * 0.75, s * 0.36); x.quadraticCurveTo(-s * 0.15, -s * 0.75, s * 0.78, -s * 0.16); x.quadraticCurveTo(s * 0.1, s * 0.2, -s * 0.75, s * 0.36); x.fill();
-      x.fillStyle = '#FFFFFF'; for (let k = 0; k < 7; k++) x.fillRect((Math.sin(k * 2.1) * 0.5 - 0.05) * s, (Math.cos(k * 1.3) * 0.25 - 0.15) * s, Math.max(1, s * 0.07), Math.max(1, s * 0.07));
-      break;
-    }
-    case 'bocadillo': {
-      // guava paste: a deep red block on its bijao leaf
-      leafShape(x, s * 1.15, '#4E9A45', '#367532');
-      x.fillStyle = '#B21E3A'; x.beginPath(); x.roundRect ? x.roundRect(-s * 0.55, -s * 0.32, s * 1.1, s * 0.64, s * 0.1) : x.rect(-s * 0.55, -s * 0.32, s * 1.1, s * 0.64); x.fill();
-      x.fillStyle = 'rgba(255,170,180,0.55)'; x.fillRect(-s * 0.45, -s * 0.25, s * 0.5, s * 0.09);
-      break;
-    }
-    case 'oblea': {
-      // a round wafer with arequipe peeking out the side
-      x.fillStyle = '#A9622A'; x.beginPath(); x.ellipse(0, s * 0.16, s, s * 0.42, 0, 0, 7); x.fill();
-      x.fillStyle = '#F4E5C3'; x.beginPath(); x.ellipse(0, 0, s, s * 0.42, 0, 0, 7); x.fill();
-      x.strokeStyle = '#D8C29A'; x.lineWidth = Math.max(0.5, s * 0.05);
-      for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(k * s * 0.32 - s * 0.15, -s * 0.34); x.lineTo(k * s * 0.32 + s * 0.15, s * 0.34); x.stroke(); }
-      break;
-    }
-    case 'granadilla': {
-      // half a granadilla: orange shell, grey seeds in clear pulp
-      x.fillStyle = '#F08A24'; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill();
-      x.fillStyle = '#FBE7B8'; x.beginPath(); x.arc(0, 0, s * 0.82, 0, 7); x.fill();
-      x.fillStyle = '#C9C9B4'; x.beginPath(); x.arc(0, 0, s * 0.7, 0, 7); x.fill();
-      x.fillStyle = '#4A4A3A'; for (let k = 0; k < 12; k++) { const a = k * 2.4, r = s * (0.18 + (k % 3) * 0.16); x.beginPath(); x.ellipse(Math.cos(a) * r, Math.sin(a) * r, s * 0.1, s * 0.07, a, 0, 7); x.fill(); }
-      x.fillStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.arc(-s * 0.3, -s * 0.3, s * 0.12, 0, 7); x.fill();
-      break;
-    }
-    case 'pochoclo': {
-      // one puffy popped kernel: creamy lobes, a toasted hull peeking out
-      const lobes = [[-0.42, 0.1, 0.5], [0.4, 0.14, 0.48], [0, -0.38, 0.52], [-0.12, 0.34, 0.44], [0.26, -0.12, 0.4]];
-      x.fillStyle = '#FFF6DF'; x.strokeStyle = '#E8CF94'; x.lineWidth = Math.max(0.6, s * 0.07);
-      for (const [lx, ly, r] of lobes) { x.beginPath(); x.arc(lx * s, ly * s, r * s, 0, 7); x.fill(); x.stroke(); }
-      x.fillStyle = '#FFF6DF'; for (const [lx, ly, r] of lobes) { x.beginPath(); x.arc(lx * s, ly * s, r * s * 0.86, 0, 7); x.fill(); }
-      x.fillStyle = '#E3A93B'; x.beginPath(); x.ellipse(s * 0.1, s * 0.62, s * 0.24, s * 0.15, -0.3, 0, 7); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.9)'; x.beginPath(); x.arc(-s * 0.1, -s * 0.5, s * 0.14, 0, 7); x.fill();
+    case 'chocotorta': {
+      // a slice: chocolate cookie layers and dulce de leche cream, cocoa on top
+      x.fillStyle = '#3E2418'; x.beginPath(); x.moveTo(-s, -s * 0.55); x.lineTo(s, -s * 0.85); x.lineTo(s, s * 0.6); x.lineTo(-s, s * 0.75); x.closePath(); x.fill();
+      x.fillStyle = '#E7C08C';
+      for (const y of [-0.28, 0.12, 0.5]) { x.beginPath(); x.moveTo(-s, (y - 0.02) * s); x.lineTo(s, (y - 0.24) * s); x.lineTo(s, (y - 0.12) * s); x.lineTo(-s, (y + 0.1) * s); x.closePath(); x.fill(); }
+      x.fillStyle = '#5A3524'; x.beginPath(); x.moveTo(-s, -s * 0.55); x.lineTo(s, -s * 0.85); x.lineTo(s * 0.7, -s * 1.02); x.lineTo(-s * 1.1, -s * 0.7); x.closePath(); x.fill();
       break;
     }
   }
   x.restore();
-}
-
-function leafShape(x, s, fill, vein) {
-  x.fillStyle = fill; x.beginPath();
-  x.moveTo(-s, 0); x.quadraticCurveTo(-s * 0.2, -s * 0.75, s, 0); x.quadraticCurveTo(-s * 0.2, s * 0.75, -s, 0); x.fill();
-  x.strokeStyle = vein; x.lineWidth = 1; x.beginPath(); x.moveTo(-s * 1.15, 0); x.lineTo(s * 0.9, 0); x.stroke();
-  for (let k = -2; k <= 2; k++) { if (!k) continue; x.beginPath(); x.moveTo(k * s * 0.25, 0); x.lineTo(k * s * 0.25 + s * 0.25, k > 0 ? -s * 0.28 : s * 0.28); x.stroke(); }
 }
 
 // ── trinkets ─────────────────────────────────────────────────

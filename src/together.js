@@ -1,30 +1,43 @@
-// Medellín (Manu, Nov 26): Vio lands in Medellín. From noon (Bogotá = EST) both worms live in
-// the same pocket and both headers say Medellín, until the visit ends. Two things stay on after
-// the visit: the sombrero vueltiao (and the Colombian foods until Dec 2, now archived; the menu is
-// FOOD_SET). To move the dates, change VISIT. `?together` forces it all on in the
+// Visits: while one is on, both worms live in the same pocket and both headers say its city.
+// Medellín (Nov 26 to 30), then Buenos Aires (Dec 13, Vio flying in to Manu; end date is a guess
+// until Manu says). To move dates, change VISITS. `?together` forces the latest one on in the
 // demo, `?apart` forces it off.
+// Argentina (Manu, Dec 13, Vio flying to Buenos Aires): both worms put on a boina from BOINA_FROM,
+// the menu is only Argentine food (draw.js), and three faint stars sit in the sky (draw.js).
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 
-export const VISIT = {
-  from: Date.parse('2026-11-26T12:00:00-05:00'),
-  to: Date.parse('2026-11-30T00:00:00-05:00'),
-  place: { city: 'Medellín', country: 'Colombia', lat: 6.2442, lon: -75.5812, tz: 'America/Bogota' },
-};
-export const FOOD_SET = 'casa'; // Buenos Aires + an arepa bite. Archived in draw.js: 'classic', 'colombia'
+export const VISITS = [
+  {
+    key: 'medellin',
+    from: Date.parse('2026-11-26T12:00:00-05:00'),
+    to: Date.parse('2026-11-30T00:00:00-05:00'),
+    place: { city: 'Medellín', country: 'Colombia', lat: 6.2442, lon: -75.5812, tz: 'America/Bogota' },
+  },
+  {
+    key: 'buenosaires',
+    from: Date.parse('2026-12-13T00:00:00-03:00'),
+    to: Date.parse('2027-01-01T00:00:00-03:00'),
+    place: { city: 'Buenos Aires', country: 'Argentina', lat: -34.6037, lon: -58.3816, tz: 'America/Argentina/Buenos_Aires' },
+  },
+];
+export const BOINA_FROM = Date.parse('2026-12-13T00:00:00-03:00');
 
 const forced = params.has('together') ? true : params.has('apart') ? false : null;
-// on from noon on Nov 26, and stays on (the vueltiao)
-export const colombiaOn = (now = Date.now()) => forced ?? now >= VISIT.from;
-// the visit itself: same pocket, Medellín on both phones
-export const together = (now = Date.now()) => forced ?? (now >= VISIT.from && now < VISIT.to);
+// the visit going on now (or null): same pocket, its city on both phones
+export const visit = (now = Date.now()) => {
+  if (forced === false) return null;
+  if (forced) return VISITS[VISITS.length - 1];
+  return VISITS.find((v) => now >= v.from && now < v.to) || null;
+};
+export const together = (now = Date.now()) => !!visit(now);
 
-// What a worm wears: during the visit both put on the vueltiao, unless their person picked
-// something else after it started (`accAt`, set by the worm editor).
+// What a worm wears: the boina, unless their person picked something else after BOINA_FROM
+// (`accAt`, set by the worm editor).
 export function wornAcc(design = {}) {
-  if (!together() || design.acc === 'vueltiao') return design.acc;
-  if ((design.accAt || 0) >= VISIT.from && !forced) return design.acc;
-  return 'vueltiao';
+  if (design.acc === 'boina') return 'boina';
+  if ((design.accAt || 0) >= BOINA_FROM) return design.acc;
+  return 'boina';
 }
 
-// Their member row as the pocket sees it: in Medellín during the visit.
-export const seen = (m) => (m && together() ? { ...m, place: { ...(m.place || {}), ...VISIT.place } } : m);
+// Their member row as the pocket sees it: in the visit's city while it's on.
+export const seen = (m) => { const v = m && visit(); return v ? { ...m, place: { ...(m.place || {}), ...v.place } } : m; };
