@@ -1207,3 +1207,42 @@ body.in-game .pager-dots { opacity: 0 !important; pointer-events: none !importan
 .fl-ex { margin: 0 0 18px; --t: 40px; }
 .fl-ex p { margin: 8px 0 0; font: 400 15px/1.35 var(--sans); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .fl-tile.pop, .fl-tile.show, .fl-row.shake, .fl-row.win .fl-tile, .fl-done.in { animation: none; } }
+
+/* ── pill pad (src/pills.js): a blister pack on neutral foil, so gray text is fine here */
+.pills-slot:empty { display: none; }
+.pills-slot { display: flex; flex-direction: column; gap: 10px; }
+.pillpad { background: linear-gradient(160deg, #F7F7FA, #E6E8EE); border-radius: 24px; padding: 14px 14px 10px; box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,0.05); }
+.pillpad-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.pillpad-head b { font: 600 17px/1.1 var(--sans); letter-spacing: -0.02em; }
+.pillpad-score { display: flex; gap: 10px; font: 500 12px var(--mono, ui-monospace); color: var(--ink); }
+.blister { display: flex; flex-direction: column; gap: 8px; }
+.blister-row { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 6px; }
+.blister-time { font-size: 11px; color: var(--ink-2); text-transform: uppercase; }
+.blister-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.blister-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 7px; border-radius: 18px; background: rgba(255,255,255,0.55); font: 500 11.5px/1.15 var(--sans); color: var(--ink); text-align: center; transition: transform 0.12s; }
+.blister-cell:active:not([disabled]) { transform: scale(0.94); }
+.blister-cell .dome { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.35) 55%, rgba(0,0,0,0.06)); box-shadow: 0 2px 4px rgba(0,0,0,0.12), inset 0 -2px 3px rgba(0,0,0,0.06); }
+.blister-name { font-weight: 600; }
+.blister-when { font: 500 10.5px var(--mono, ui-monospace); color: var(--ink-2); }
+.blister-cell.soon .dome { opacity: 0.55; }
+.blister-cell.open { background: #fff; box-shadow: 0 0 0 2px #FF6B9A; }
+.blister-cell.open .dome { animation: pill-wiggle 1.6s ease-in-out infinite; }
+.blister-cell.open .blister-when { color: #D90042; }
+.blister-cell.missed .dome { opacity: 0.8; }
+.blister-cell.gone { opacity: 0.45; }
+.blister-cell .foil { width: 30px; height: 30px; border-radius: 50%; border: 2px dashed rgba(0,0,0,0.18); background: repeating-linear-gradient(45deg, #ECEEF2 0 3px, #DADDE4 3px 6px); }
+.blister-cell.ontime .blister-when, .blister-cell.late .blister-when { color: var(--ink); }
+.blister-cell.popping .dome { animation: pill-pop 0.35s ease-out forwards; }
+.pillpad-foot { margin: 10px 2px 2px; font: 500 12px/1.3 var(--sans); color: var(--ink-2); text-align: center; }
+@keyframes pill-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-7deg) scale(1.05); } 40% { transform: rotate(6deg) scale(1.05); } 60% { transform: rotate(0) scale(1); } }
+@keyframes pill-pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(0.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .blister-cell.open .dome { animation: none; } }
+.pillpad-edit { margin-left: 8px; font: 500 12px var(--sans); color: var(--ink-2); text-decoration: underline; }
+.plan-list { display: flex; flex-direction: column; gap: 10px; }
+.plan-card { display: flex; flex-direction: column; gap: 8px; background: var(--fill); border-radius: 20px; padding: 12px; }
+.plan-card-top { display: flex; gap: 8px; align-items: center; }
+.plan-card-top input { flex: 1; font-weight: 600; }
+.plan-card input { width: 100%; box-sizing: border-box; border: 0; border-radius: 12px; padding: 10px 12px; background: #fff; font: 500 15px var(--sans); color: var(--ink); }
+.plan-swatches { display: flex; gap: 8px; }
+.plan-swatch { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
+.plan-swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }

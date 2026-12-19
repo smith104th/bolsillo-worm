@@ -156,6 +156,10 @@ export function supabaseBackend(cfg) {
     seal: (payload, body, photo = null, mime = null) => rpc('wh_seal', { p_payload: payload, p_body: body, p_photo: photo, p_mime: mime }),
     unseal: (id) => rpc('wh_unseal', { p_id: id }),
     // the house: questions about each other, one answer a day, right answers build it
+    pills: () => rpc('wh_pills'),
+    pillTake: (med, due) => rpc('wh_pill_take', { p_med: med, p_due: due }),
+    pillTz: (tz) => rpc('wh_pill_tz', { p_tz: tz }),
+    pillPlan: (slot, meds, tz) => rpc('wh_pill_plan', { p_slot: slot, p_meds: meds, p_tz: tz }),
     hqState: () => rpc('wh_hq_state'),
     hqAdd: (kind, question, options, answer) => rpc('wh_hq_add', { p_kind: kind, p_question: question, p_options: options, p_answer: answer }),
     hqAnswer: (id, pick) => rpc('wh_hq_answer', { p_id: id, p_pick: pick }),

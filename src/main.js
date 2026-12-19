@@ -11,6 +11,7 @@ import { setBadge, freshOpen } from './badge.js';
 import { sfx, buzz, unlockAudio } from './feel.js';
 import { supabaseBackend } from './backend.js';
 import { mockBackend } from './mock.js';
+import { pillCheer, pillSound } from './pills.js';
 import { onboard, installGate, fmtCode, nice } from './onboarding.js';
 import { openItem } from './compose.js';
 import { questionFor } from './questions.js';
@@ -70,7 +71,7 @@ const app = {
   asItem: (e) => ({ ...e, opened: !!e.opened_at, mine: e.from_slot === S.slot }),
   stash(id) { S.stashed.add(id); store('stashed', [...S.stashed].slice(-500)); app.refreshPocket(); },
   refreshPocket,
-  send, feed, mist, knock, ring, react: sendReact, enablePush, enableMotion, backupChanged: () => {},
+  send, feed, mist, knock, ring, react: sendReact, takePill, enablePush, enableMotion, backupChanged: () => {},
   forgetCopy: () => cache.clear(),
   onDaily: (fn) => dailyFns.add(fn),
   dailyChanged: () => { for (const f of dailyFns) if (f() === false) dailyFns.delete(f); },
@@ -276,7 +277,8 @@ function openTarget(to) {
   stack?.close({ animate: false });
   if (to === 'shelf' || to === 'shelf-from') { pager.go(PAGE.shelf); shelf?.setView(to === 'shelf-from' ? 'from' : 'for'); return; }
   pager.go(PAGE.pocket);
-  if (to === 'today') { setTab('today'); todaySheet(app); }
+  if (to === 'pills') { setTab('feed'); feedSheet(app); }
+  else if (to === 'today') { setTab('today'); todaySheet(app); }
   else if (to === 'us') { setTab('us'); usSheet(app); }
 }
 
@@ -673,6 +675,26 @@ function feed(kind) {
   feedNudge(kind);
 }
 function mist() { pocket.mist(); act('mist', {}); }
+// the pill pad (src/pills.js): pop → the server marks it → it falls in and the worm eats it
+async function takePill(d) {
+  let pad;
+  try { pad = await backend.pillTake(d.med, d.due); }
+  catch (e) {
+    const m = String(e?.message || e);
+    toast(/not_yet/.test(m) ? 'Not yet. Its window hasn\'t opened.' : /too_late/.test(m) ? 'Too late for that one.' : offlineError(e) ? 'No signal. Try again in a sec.' : nice(e));
+    return null;
+  }
+  const c = pillCheer(d, pad);
+  closeAllSheets();
+  setTimeout(() => {
+    pocket.dropFood(`pill:${d.color || '#F6E27A'}`);
+    pillSound();
+    if (c.dayDone) { pocket.skyBurst('heart', 18); buzz([20, 40, 20, 40, 60]); } else if (c.onTime) pocket.skyBurst('spark', 12);
+    toast(c.text, { icon: 'feed' });
+  }, 220);
+  backend.nudge('pill', { name: d.name, onTime: c.onTime, dayDone: c.dayDone });
+  return pad;
+}
 async function knock() {
   const ev = await act('knock', {}, null, null, ['knock']);
   if (ev) { sfx.knock(); buzz([30, 80, 30]); toast(ev.queued ? 'Knocked. It lands when you have signal.' : 'Knocked.'); }

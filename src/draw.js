@@ -222,9 +222,21 @@ const RETIRED_FOODS = {
   empanadaco: 'an empanada', mango: 'a slice of mango biche', bocadillo: 'a bit of bocadillo',
   oblea: 'a bite of oblea', granadilla: 'some granadilla',
 };
+// a capsule from the pill pad (src/pills.js): one half in the med's color, the other cream, a shine on top
+function drawPill(x, color, s) {
+  x.save(); x.rotate(-0.5);
+  const w = s * 1.15, r = s * 0.48;
+  const cap = (x0, x1, fill) => { x.fillStyle = fill; x.beginPath(); x.moveTo(x0, -r); x.lineTo(x1, -r); x.arc(x1, 0, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x0, r); x.closePath(); x.fill(); };
+  x.fillStyle = color; x.beginPath(); x.arc(-w + r, 0, r, Math.PI / 2, Math.PI * 1.5); x.lineTo(0, -r); x.lineTo(0, r); x.closePath(); x.fill();
+  cap(0, w - r, '#FFF7E8');
+  x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = Math.max(0.6, s * 0.06); x.beginPath(); x.moveTo(0, -r); x.lineTo(0, r); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,0.65)'; x.beginPath(); x.ellipse(-w * 0.35, -r * 0.45, w * 0.32, r * 0.16, 0, 0, 7); x.fill();
+  x.restore();
+}
 export const foodName = (k) => FOOD_SETS.argentina[k] || RETIRED_FOODS[k] || 'a crumb';
 export function drawFood(x, kind, s = 10) {
   x.save();
+  if (typeof kind === 'string' && kind.startsWith('pill:')) { drawPill(x, kind.slice(5), s); x.restore(); return; }
   switch (kind) {
     case 'medialuna': {
       x.fillStyle = '#D99A3E'; x.beginPath(); x.arc(0, 0, s, Math.PI * 0.15, Math.PI * 1.85); x.arc(s * 0.45, 0, s * 0.62, Math.PI * 1.6, Math.PI * 0.4, true); x.fill();

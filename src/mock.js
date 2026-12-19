@@ -2,6 +2,7 @@
 import { rand, pick, dayIn, hash } from './util.js';
 import { loadDeck, loadArtDeck, dealOrder, dealtDay, artDealtDay, artGroup } from './design.js';
 import { loadWords, backupWord } from './letters.js';
+import { demoPills } from './pills.js';
 
 export function mockBackend() {
   const now = () => new Date().toISOString();
@@ -21,6 +22,7 @@ export function mockBackend() {
   let on = {};
   let present = true;
   const theirSlot = () => 1;
+  const pills = demoPills();
 
   const ev = (from, kind, payload = {}, extra = {}) => {
     const e = { id: ++id, hole_id: hole.id, from_slot: from, kind, payload, media_id: null, created_at: now(), opened_at: null, kept: false, ...extra };
@@ -380,6 +382,10 @@ export function mockBackend() {
     },
     async flWords() { return { ready: false, got: [], missing: [] }; },
     async hqDelete(qid) { const i = hq.findIndex((x) => x.id === qid && x.from_slot === 0 && !x.answered_at); if (i >= 0) hq.splice(i, 1); },
+    pills: () => pills.pills(),
+    pillTake: (med, due) => pills.take(med, due),
+    pillTz: (tz) => pills.tz(tz),
+    pillPlan: (slot, meds) => pills.plan(slot, meds),
     async nudge() {},
     connect(holeId, slot, handlers) { on = handlers; setTimeout(() => { on.status?.('SUBSCRIBED'); on.presence?.({ 0: [{ slot: 0 }], 1: [{ slot: 1 }] }); }, 300); },
     async track() {},

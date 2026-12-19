@@ -287,7 +287,7 @@ console.log('all schema tests passed');
 
 // ── the house: questions build it, one answer a day each, answers hidden until answered
 {
-  const A = '00000000-0000-0000-0000-0000000000e1', B = '00000000-0000-0000-0000-0000000000e2', C = '00000000-0000-0000-0000-0000000000e3';
+  const A = '00000000-0000-0000-0000-00000000fa01', B = '00000000-0000-0000-0000-00000000fa02', C = '00000000-0000-0000-0000-00000000fa03';
   for (const id of [A, B, C]) await db.query('insert into auth.users values ($1)', [id]);
   const [{ wh_create: hc }] = await as(A, 'select wh_create($1,$2,$3)', ['Manu', worm('Fideo'), BA]);
   await as(B, 'select wh_join($1,$2,$3,$4)', [hc.code, 'Vio', worm('Pickle'), MAD]);
@@ -532,4 +532,58 @@ console.log('all schema tests passed');
   assert.deepEqual(sa.days[1].theirs.guesses, ['fjord']);
   // an extra word for a pocket only shows up in that pocket
   console.log('five letters extra words ok');
+}
+
+// ── pill pad
+{
+  const U = { A: '00000000-0000-0000-0000-00000000c101', B: '00000000-0000-0000-0000-00000000c102', C: '00000000-0000-0000-0000-00000000c103' };
+  for (const id of Object.values(U)) await db.query('insert into auth.users values ($1)', [id]);
+  const [{ wh_create: pc }] = await as(U.A, 'select wh_create($1,$2,$3)', ['Manu', worm('Fideo'), BA]);
+  await as(U.B, 'select wh_join($1,$2,$3,$4)', [pc.code, 'Ana', worm('Pickle'), BA]);
+  const [hb] = await db.query(`select hole_id, slot from members where user_id = $1`, [U.B]).then((r) => r.rows);
+  const hm = (mins) => new Date(Date.now() + mins * 60000).toISOString().slice(11, 16);
+  const meds = [
+    { key: 'open', name: 'Open', times: [hm(-10)] },     // window open now
+    { key: 'soon', name: 'Soon', times: [hm(120)] },     // not yet
+    { key: 'gone', name: 'Gone', times: [hm(-180)] },    // closed, missed
+  ];
+  // nothing for people without a plan
+  let [{ wh_pills: p }] = await as(U.B, 'select wh_pills()');
+  assert.equal(p.mine, null); assert.equal(p.theirs, null);
+  await db.query(`insert into pill_plans (hole_id, slot, meds, tz, starts_at) values ($1, $2, $3, 'UTC', now() - interval '1 day')`, [hb.hole_id, hb.slot, JSON.stringify(meds)]);
+  [{ wh_pills: p }] = await as(U.B, 'select wh_pills()');
+  assert.equal(p.mine.tz, 'UTC');
+  assert.equal(p.mine.streak, 0); // the missed one breaks it
+  [{ wh_pills: p }] = await as(U.A, 'select wh_pills()');
+  assert.equal(p.mine, null); assert.equal(p.theirs.tz, 'UTC'); // Manu sees hers
+  const due = async (med) => (await db.query(`select due from private.pill_slots(now() - interval '6 hours', now() + interval '6 hours') where med = $1`, [med])).rows[0].due;
+  // reminders: the open one goes out once
+  let rem = (await db.query(`select * from private.pill_reminders()`)).rows;
+  assert.deepEqual(rem.map((r) => [r.med, r.stage]), [['open', 'open']]);
+  assert.equal((await db.query(`select * from private.pill_reminders()`)).rows.length, 0);
+  await fails(U.B, 'select wh_pill_take($1, $2)', ['soon', await due('soon')], /not_yet/);
+  await fails(U.B, 'select wh_pill_take($1, $2)', ['nope', await due('open')], /no_such_dose/);
+  await fails(U.C, 'select wh_pill_take($1, $2)', ['open', await due('open')], /no_hole|no_such_dose/);
+  let [{ wh_pill_take: t }] = await as(U.B, 'select wh_pill_take($1, $2)', ['open', await due('open')]);
+  assert.equal(t.streak, 1); assert.equal(t.stars, 1);
+  [{ wh_pill_take: t }] = await as(U.B, 'select wh_pill_take($1, $2)', ['gone', await due('gone')]); // late still counts
+  assert.equal(t.stars, 1);
+  assert.equal((await db.query(`select on_time from pill_doses where med = 'gone'`)).rows[0].on_time, false);
+  await fails(U.B, 'select wh_pill_tz($1)', ['Mars/Olympus'], /bad_tz/);
+  await as(U.B, 'select wh_pill_tz($1)', ['America/New_York']);
+  [{ wh_pills: p }] = await as(U.B, 'select wh_pills()');
+  assert.equal(p.mine.tz, 'America/New_York');
+  await fails(U.B, 'select * from pill_doses', [], /permission denied/);
+  // set up from the app: Manu sets hers, bad input is refused, [] clears it
+  await fails(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [hb.slot, JSON.stringify([{ name: 'X', times: ['25:00'] }]), 'UTC'], /bad_time/);
+  await fails(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [hb.slot, JSON.stringify([{ name: '', times: ['08:00'] }]), 'UTC'], /bad_meds/);
+  await fails(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [hb.slot, JSON.stringify([{ name: 'X', times: ['08:00'] }]), 'Nowhere'], /bad_tz/);
+  let [{ wh_pill_plan: pp }] = await as(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [hb.slot, JSON.stringify([{ name: 'A pill', times: ['08:00', '20:00'], color: 'red', note: 'with food' }]), 'UTC']);
+  assert.equal(pp.mine, null); assert.equal(pp.theirs.meds[0].key, 'm1'); assert.equal(pp.theirs.meds[0].color, '#F6E27A');
+  assert.equal(pp.theirs.tz, 'America/New_York'); // an edit keeps her zone
+  [{ wh_pill_plan: pp }] = await as(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [1 - hb.slot, JSON.stringify([{ name: 'Mine', times: ['09:00'] }]), 'UTC']);
+  assert.equal(pp.mine.meds[0].name, 'Mine');
+  [{ wh_pill_plan: pp }] = await as(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [1 - hb.slot, '[]', 'UTC']);
+  assert.equal(pp.mine, null);
+  console.log('pill pad ok');
 }

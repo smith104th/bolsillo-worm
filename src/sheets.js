@@ -11,6 +11,7 @@ import { leaveSheet } from './shelf.js';
 import { sfx } from './feel.js';
 import { canPasskey, savePasskey, hasBackupFor, passkeyError } from './passkey.js';
 import { backupSheet, backupDue, lastBackup } from './backup.js';
+import { pillPad, pillPlanSheet } from './pills.js';
 
 
 function foodCanvas(kind, size = 54) {
@@ -31,13 +32,37 @@ function careLine(label, iso, okH, badWord) {
 
 export function feedSheet(app) {
   const them = app.them(); const w = them?.worm || {};
+  const pills = h('div.pills-slot');
   const s = sheet(`Feed ${w.name || 'them'}`, [
+    pills,
     h('div.meters', careLine('Fed', them?.fed_at, 20, 'hungry'), careLine('Misted', them?.misted_at, 18, 'dry'), careLine('Petted', them?.petted_at, 12, 'lonely')),
     h('h3', 'Pick a crumb'),
     h('div.foods', Object.entries(foods()).map(([k, label]) => h('button.food', { type: 'button', onclick: () => { s.close(); app.feed(k); } }, foodCanvas(k), h('span', label.replace(/^(a bite of|a bit of|a slice of|a spoon of|a sip of|some|an?) /, ''))))),
     btn([icon('mist'), ' Mist them'], () => { s.close(); app.mist(); }, 'primary wide'),
     h('p.small.muted.center', 'Stroke the worm to pet it. Tap its head to boop.'),
   ], { pullAnywhere: true });
+  fillPills(app, pills);
+}
+
+// The pill pad (src/pills.js) on top of Feed, for whoever has a plan; their pad, smaller, below yours.
+// The last pads are kept on app.S so the sheet doesn't jump while they reload.
+async function fillPills(app, slot) {
+  const draw = (p) => {
+    if (!p) return;
+    const theirName = app.them()?.name || 'Them';
+    slot.replaceChildren(...[
+      p.mine && pillPad(p.mine, { mine: true, onEdit: () => pillPlanSheet(app, { forSlot: app.slot(), onSaved: () => draw(app.S.pills) }), onTake: async (d) => { const pad = await app.takePill(d); if (pad) app.S.pills = { ...app.S.pills, mine: pad }; return pad; } }),
+      p.theirs && pillPad(p.theirs, { mine: false, name: theirName, onEdit: () => pillPlanSheet(app, { forSlot: 1 - app.slot(), onSaved: () => draw(app.S.pills) }) }),
+    ].filter(Boolean));
+  };
+  draw(app.S.pills);
+  try {
+    let p = await app.backend.pills();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (p?.mine && tz && p.mine.tz !== tz) { await app.backend.pillTz(tz); p = await app.backend.pills(); }
+    app.S.pills = p;
+    if (slot.isConnected || !slot.childElementCount) draw(p);
+  } catch (e) { /* no signal, or the server doesn't have pills yet: Feed works as before */ }
 }
 
 export function dropSheet(app) {
@@ -331,6 +356,7 @@ export function settingsSheet(app) {
     h('div.setting', h('div', h('b', 'Your hole\'s code'), h('span.small.muted', 'For a new phone. Keep it between you two.')), h('span.code.small', fmtCode(app.S.hole?.code))),
     faceRow,
     h('div.setting', h('div', h('b', 'Save everything'), h('span.small.muted', lastBackup() ? `Last saved ${new Date(lastBackup()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Once a month is plenty.` : 'Every note, photo and answer in one file.')), btn('Save', () => backupSheet(app), 'ghost small')),
+    h('div.setting', h('div', h('b', 'Pill pad'), h('span.small.muted', 'Meds in Feed, with reminders. For you or for them.')), btn('Set up', async () => { try { app.S.pills = await app.backend.pills(); } catch { /* offline: start blank */ } pillPlanSheet(app); }, 'ghost small')),
     h('div.setting', h('div', h('b', 'Your city'), h('span.small.muted', app.me()?.place?.city || '')), btn('Change', () => changeCity(app), 'ghost small')),
     btn('Crawl out of this pocket', async () => {
       const alone = !app.them();

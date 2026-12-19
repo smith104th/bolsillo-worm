@@ -79,13 +79,59 @@ function compose(kind: string, me: any, extra: any = {}) {
         ? { title: `${n} finished ${extra.bonus ? "the bonus word" : "Five Letters"}`, body: `${extra.solved ? `In ${extra.n}.` : "No luck this time."} Your grids are side by side.` }
         : { title: extra.solved ? `${n} got ${what} in ${extra.n}` : `${n} didn't get ${what}`, body: `Your turn. ${n}'s grid stays hidden till you've played.` };
     }
+    case "pill":    return extra.dayDone
+      ? { title: `${n} took every pill today 🏅`, body: extra.name ? `${extra.name} was the last one. ${w} is full.` : `${w} is full.` }
+      : { title: `${n} took ${extra.name ?? "the pills"} 💊`, body: extra.onTime ? "Right on time. ⭐" : "A little late. Still counts." };
     default:        return { title: "Something moved in your pocket", body: `From ${n}.` };
   }
 }
 
+// ── pill reminders (Dec 19): the cron job (migration 027) posts {kind:"pills-tick"} every 5 minutes
+// with the key from private.cron_key. Each reminder row is marked sent by pill_reminders(), so it goes
+// out once. Meds due at the same time go in one notification, to the person who takes them.
+const clock = (iso: string, tz: string) =>
+  new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(iso)).replace(":00", "").replace(" ", "").toLowerCase();
+async function pillTick() {
+  const rows = await sql`select * from private.pill_reminders()`;
+  if (!rows.length) return { sent: 0 };
+  await vapid();
+  const groups = new Map<string, any[]>();
+  for (const r of rows) {
+    const k = `${r.hole_id}|${r.slot}|${new Date(r.due).toISOString()}|${r.stage}`;
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  let sent = 0;
+  for (const g of groups.values()) {
+    const r = g[0];
+    const [m] = await sql`select push, worm from public.members where hole_id = ${r.hole_id} and slot = ${r.slot}`;
+    if (!m?.push?.endpoint) continue;
+    const names = g.map((x) => x.name).join(" + ");
+    const till = clock(r.closes, r.tz);
+    const worm = m.worm?.name ?? "Your worm";
+    const note = g.length === 1 && r.note ? `${r.note}. ` : "";
+    const msg = r.stage === "open"
+      ? { title: `💊 ${names}`, body: `${note}Pop ${g.length > 1 ? "them" : "it"} by ${till}. ${worm} is waiting.` }
+      : { title: `Last call: ${names}`, body: `The window closes at ${till}.` };
+    try {
+      await webpush.sendNotification(m.push, JSON.stringify({ ...msg, kind: "pills", tag: `pills-${new Date(r.due).getTime()}`, go: "pills" }), { TTL: 60 * 30, urgency: "high" });
+      sent++;
+    } catch (e: any) {
+      if (e?.statusCode === 404 || e?.statusCode === 410) await sql`update public.members set push = null where hole_id = ${r.hole_id} and slot = ${r.slot}`;
+    }
+  }
+  return { sent };
+}
+
+let cronKey: string | null = null;
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    const ck = req.headers.get("x-cron-key");
+    if (ck) {
+      cronKey ??= (await sql`select key from private.cron_key where id = 1`)[0]?.key ?? null;
+      if (!cronKey || ck !== cronKey) return json({ error: "unauthorized" }, 401);
+      return json(await pillTick());
+    }
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const apikey = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, apikey, { auth: { persistSession: false, autoRefreshToken: false } });
