@@ -585,5 +585,26 @@ console.log('all schema tests passed');
   assert.equal(pp.mine.meds[0].name, 'Mine');
   [{ wh_pill_plan: pp }] = await as(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [1 - hb.slot, '[]', 'UTC']);
   assert.equal(pp.mine, null);
+  // dynamic: an 8-hour pair that follows when it's taken, one a day kept 2 h clear of it, one before its first morning dose
+  const dyn = [
+    { key: 'am', name: 'Morning', rule: 'before', target: '08:00', of: 'ab', gap_h: 1 },
+    { key: 'a1', name: 'A1', rule: 'every', every_h: 8, first: '10:00', group: 'ab' },
+    { key: 'a2', name: 'A2', rule: 'every', every_h: 8, first: '10:00', group: 'ab' },
+    { key: 'pb', name: 'Food', rule: 'clear', target: '13:00', of: 'ab', gap_h: 2 },
+  ];
+  await fails(U.A, 'select wh_pill_plan($1::smallint, $2, $3)', [hb.slot, JSON.stringify([{ name: 'X', rule: 'every', every_h: 8, group: 'ab' }]), 'UTC'], /bad_meds/);
+  await db.query(`delete from pill_doses where hole_id = $1`, [hb.hole_id]);
+  await db.query(`update pill_plans set meds = $3, tz = 'UTC', starts_at = '2030-01-01T00:00Z' where hole_id = $1 and slot = $2`, [hb.hole_id, hb.slot, JSON.stringify(dyn)]);
+  const slots = async (from, to) => (await db.query(`select med, to_char(due at time zone 'UTC', 'DD HH24:MI') d from private.pill_slots($1, $2) where hole_id = $3 order by due, med`, [from, to, hb.hole_id])).rows.map((r) => `${r.med} ${r.d}`);
+  assert.deepEqual(await slots('2030-01-01T04:00Z', '2030-01-02T04:00Z'), ['am 01 08:00', 'a1 01 10:00', 'a2 01 10:00', 'pb 01 13:00', 'a1 01 18:00', 'a2 01 18:00', 'a1 02 02:00', 'a2 02 02:00']);
+  // the 10:00 pair taken at 11:10 → next at 19:10 and 03:10; the food one moves to 13:40 to stay 2 h (+ the window) clear
+  await db.query(`insert into pill_doses (hole_id, slot, med, due, taken_at, on_time) values ($1, $2, 'a1', '2030-01-01T10:00Z', '2030-01-01T11:10Z', false), ($1, $2, 'a2', '2030-01-01T10:00Z', '2030-01-01T11:10Z', false)`, [hb.hole_id, hb.slot]);
+  assert.deepEqual(await slots('2030-01-01T04:00Z', '2030-01-02T04:00Z'), ['am 01 08:00', 'a1 01 10:00', 'a2 01 10:00', 'pb 01 13:40', 'a1 01 19:10', 'a2 01 19:10', 'a1 02 03:10', 'a2 02 03:10']);
+  // next morning: the pair falls at 11:10, so the morning one stays at 8:00; taken food keeps its time
+  await db.query(`insert into pill_doses (hole_id, slot, med, due, taken_at, on_time) values ($1, $2, 'pb', '2030-01-01T13:40Z', '2030-01-01T13:45Z', true)`, [hb.hole_id, hb.slot]);
+  assert.ok((await slots('2030-01-01T04:00Z', '2030-01-02T04:00Z')).includes('pb 01 13:40'));
+  // the 3:10 dose taken late at 7:00 → next at 15:00; the food one squeezes to 12:30 (2.5 h before it)
+  await db.query(`insert into pill_doses (hole_id, slot, med, due, taken_at, on_time) values ($1, $2, 'a1', '2030-01-02T03:10Z', '2030-01-02T07:00Z', false)`, [hb.hole_id, hb.slot]);
+  assert.deepEqual(await slots('2030-01-02T04:00Z', '2030-01-03T04:00Z'), ['am 02 08:00', 'pb 02 12:30', 'a1 02 15:00', 'a2 02 15:00', 'a1 02 23:00', 'a2 02 23:00']);
   console.log('pill pad ok');
 }

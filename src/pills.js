@@ -136,6 +136,16 @@ export function parseTimes(text) {
 }
 const showTimes = (ts) => (ts || []).map((t) => { const [hh, mm] = t.split(':').map(Number); return `${hh % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''}${hh < 12 ? 'am' : 'pm'}`; }).join(', ');
 
+// how a rule med's times are worked out, in words
+function ruleText(m, meds) {
+  const grp = (g) => meds.filter((x) => x.group === g).map((x) => x.name).join(' + ') || 'the others';
+  const at = (t) => showTimes([t]);
+  if (m.rule === 'every') return `Every ${m.every_h} hours, counted from when the last one was taken.`;
+  if (m.rule === 'clear') return `Around ${at(m.target)}, moved to stay ${m.gap_h ?? 2} hours away from ${grp(m.of)}.`;
+  if (m.rule === 'before') return `${at(m.target)}, or earlier so it's ${m.gap_h ?? 1} hour before the morning ${grp(m.of)}.`;
+  return '';
+}
+
 export function pillPlanSheet(app, { forSlot = null, onSaved } = {}) {
   const meSlot = app.slot(), themName = app.them()?.name || 'them';
   let who = forSlot ?? meSlot;
@@ -145,7 +155,9 @@ export function pillPlanSheet(app, { forSlot = null, onSaved } = {}) {
   const list = h('div.plan-list');
   const card = (m, i) => {
     const name = h('input', { value: m.name || '', placeholder: 'Name', maxlength: 40, oninput: (e) => { m.name = e.target.value; } });
-    const times = h('input', { value: m.timesText || '', placeholder: '8am, 4pm, 12am', inputmode: 'text', oninput: (e) => { m.timesText = e.target.value; } });
+    const fixed = !m.rule || m.rule === 'times';
+    const times = fixed ? h('input', { value: m.timesText || '', placeholder: '8am, 4pm, 12am', inputmode: 'text', oninput: (e) => { m.timesText = e.target.value; } })
+      : h('p.small.plan-rule', ruleText(m, meds));
     const note = h('input', { value: m.note || '', placeholder: 'Note (with food, fasting…)', maxlength: 80, oninput: (e) => { m.note = e.target.value; } });
     const sw = h('div.plan-swatches', SWATCHES.map((c) => h(`button.plan-swatch${(m.color || SWATCHES[0]) === c ? '.on' : ''}`, { type: 'button', style: { background: c }, 'aria-label': 'Color',
       onclick: () => { m.color = c; draw(); } })));
@@ -156,6 +168,11 @@ export function pillPlanSheet(app, { forSlot = null, onSaved } = {}) {
   const save = btn('Save', async () => {
     const out = [];
     for (const m of meds) {
+      if (m.rule && m.rule !== 'times') {
+        if (!m.name?.trim()) { toast('Every pill needs a name.'); return; }
+        const { timesText, ...rest } = m; out.push({ ...rest, name: m.name.trim(), note: m.note?.trim() || '' });
+        continue;
+      }
       if (!m.name?.trim() && !m.timesText?.trim()) continue;
       const times = parseTimes(m.timesText);
       if (!m.name?.trim()) { toast('Every pill needs a name.'); return; }

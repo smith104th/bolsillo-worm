@@ -61,6 +61,9 @@ jobs:
             (`database/DAY` says which day). Every earlier week is in this repo's history.
 
           To bring everything back: supabase/BACKUPS.md in smith104th/bolsillo-worm.
+
+          - `pills/plans.json`: the pill pads, loaded into the database by `.github/workflows/pills.yml` in
+            smith104th/bolsillo-worm (kept here so the meds stay private). Edit it, then run that workflow.
           EOF
       - name: Save
         if: env.HAS_TOKEN == 'true'

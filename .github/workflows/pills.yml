@@ -1,0 +1,41 @@
+name: Pills
+# Sets the pill pads from pills/plans.json in the private vault repo (smith104th/bolsillo-worm-vault), so the
+# meds never appear in this public repo or in these logs. Runs by hand (workflow_dispatch), when this file
+# changes on main, and after the Supabase deploy (so new functions are in place first).
+# Format: [{ "who": "<name regex>", "tz": "<zone>", "meds": [...] }], rules in supabase/schema.sql (pill pad).
+# Needs VAULT_TOKEN (Contents read on the vault) and SUPABASE_DB_PASSWORD, like vault.yml and supabase.yml.
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ['.github/workflows/pills.yml'] }
+  workflow_run: { workflows: [Supabase], types: [completed], branches: [main] }
+permissions: { contents: read }
+concurrency: { group: supabase }
+jobs:
+  pills:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: smith104th/bolsillo-worm-vault, token: '${{ secrets.VAULT_TOKEN }}', path: vault, fetch-depth: 1, sparse-checkout: pills }
+      - name: Database connection
+        env: { PW: '${{ secrets.SUPABASE_DB_PASSWORD }}' }
+        run: |
+          [ -n "$PW" ] || { echo "::error::Add the repo secret SUPABASE_DB_PASSWORD"; exit 1; }
+          enc=$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["PW"].strip(), safe=""))')
+          url="postgresql://postgres.kgoxwpmefkpmmlsgyyau:${enc}@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
+          echo "::add-mask::$url"
+          echo "DB_URL=$url" >> "$GITHUB_ENV"
+      - name: Install psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Load the plans (contents stay out of the log)
+        run: |
+          set -euo pipefail
+          f=vault/pills/plans.json
+          [ -f "$f" ] || { echo "No pills/plans.json in the vault, nothing to load."; exit 0; }
+          python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" >/dev/null 2>&1 || { echo "::error::plans.json isn't valid JSON"; exit 1; }
+          n=$(psql "$DB_URL" -X -q -tA -v ON_ERROR_STOP=1 -v plans="$(cat "$f")" <<'SQL'
+          select private.pill_plans_load(:'plans'::jsonb);
+          SQL
+          )
+          echo "### Pills: $n plan(s) loaded from the vault" >> "$GITHUB_STEP_SUMMARY"
+          echo "loaded $n plan(s)"

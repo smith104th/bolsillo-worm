@@ -1246,3 +1246,4 @@ body.in-game .pager-dots { opacity: 0 !important; pointer-events: none !importan
 .plan-swatches { display: flex; gap: 8px; }
 .plan-swatch { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
 .plan-swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.plan-rule { margin: 0; padding: 2px 4px; color: var(--ink-2); }
