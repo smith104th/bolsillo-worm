@@ -159,6 +159,7 @@ export function supabaseBackend(cfg) {
     pills: () => rpc('wh_pills'),
     pillTake: (med, due) => rpc('wh_pill_take', { p_med: med, p_due: due }),
     pillTz: (tz) => rpc('wh_pill_tz', { p_tz: tz }),
+    pillRetime: (med, due, time) => rpc('wh_pill_retime', { p_med: med, p_due: due, p_time: time }),
     pillPlan: (slot, meds, tz) => rpc('wh_pill_plan', { p_slot: slot, p_meds: meds, p_tz: tz }),
     hqState: () => rpc('wh_hq_state'),
     hqAdd: (kind, question, options, answer) => rpc('wh_hq_add', { p_kind: kind, p_question: question, p_options: options, p_answer: answer }),

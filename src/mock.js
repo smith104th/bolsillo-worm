@@ -385,6 +385,7 @@ export function mockBackend() {
     pills: () => pills.pills(),
     pillTake: (med, due) => pills.take(med, due),
     pillTz: (tz) => pills.tz(tz),
+    pillRetime: (med, due, time) => pills.retime(med, due, time),
     pillPlan: (slot, meds) => pills.plan(slot, meds),
     async nudge() {},
     connect(holeId, slot, handlers) { on = handlers; setTimeout(() => { on.status?.('SUBSCRIBED'); on.presence?.({ 0: [{ slot: 0 }], 1: [{ slot: 1 }] }); }, 300); },

@@ -606,5 +606,20 @@ console.log('all schema tests passed');
   // the 3:10 dose taken late at 7:00 → next at 15:00; the food one squeezes to 12:30 (2.5 h before it)
   await db.query(`insert into pill_doses (hole_id, slot, med, due, taken_at, on_time) values ($1, $2, 'a1', '2030-01-02T03:10Z', '2030-01-02T07:00Z', false)`, [hb.hole_id, hb.slot]);
   assert.deepEqual(await slots('2030-01-02T04:00Z', '2030-01-03T04:00Z'), ['am 02 08:00', 'pb 02 12:30', 'a1 02 15:00', 'a2 02 15:00', 'a1 02 23:00', 'a2 02 23:00']);
+  // "I took it at…": the pair moves together, the next one follows; times later than now or far from due are refused
+  await db.query(`update pill_plans set starts_at = now() - interval '3 days' where hole_id = $1`, [hb.hole_id]);
+  await db.query(`delete from pill_doses where hole_id = $1`, [hb.hole_id]);
+  const due0 = new Date(Math.floor((Date.now() - 3 * 3600e3) / 60e3) * 60e3).toISOString(); // 3 h ago
+  await db.query(`insert into pill_doses (hole_id, slot, med, due, taken_at, on_time) values ($1, $2, 'a1', $3, now(), false), ($1, $2, 'a2', $3, now(), false)`, [hb.hole_id, hb.slot, due0]);
+  const hhmm = (iso) => new Date(iso).toISOString().slice(11, 16); // plan tz is UTC
+  await fails(U.B, 'select wh_pill_retime($1, $2, $3)', ['a1', due0, '25:00'], /bad_time/);
+  await fails(U.B, 'select wh_pill_retime($1, $2, $3)', ['a1', due0, hhmm(Date.now() + 2 * 3600e3)], /bad_time/);
+  await fails(U.A, 'select wh_pill_retime($1, $2, $3)', ['a1', due0, hhmm(due0)], /no_such_dose/);
+  const [{ wh_pill_retime: rp }] = await as(U.B, 'select wh_pill_retime($1, $2, $3)', ['a1', due0, hhmm(due0)]);
+  const moved = (await db.query(`select med, taken_at, on_time from pill_doses where hole_id = $1 order by med`, [hb.hole_id])).rows;
+  assert.deepEqual(moved.map((r) => [r.med, r.taken_at.toISOString(), r.on_time]), [['a1', due0, true], ['a2', due0, true]]);
+  assert.ok(rp.stars >= 2);
+  const nextDue = (await db.query(`select min(due) d from private.pill_slots(now(), now() + interval '12 hours') where med = 'a1' and hole_id = $1`, [hb.hole_id])).rows[0].d;
+  assert.equal(nextDue.toISOString(), new Date(+new Date(due0) + 8 * 3600e3).toISOString());
   console.log('pill pad ok');
 }

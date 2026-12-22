@@ -51,7 +51,9 @@ async function fillPills(app, slot) {
     if (!p) return;
     const theirName = app.them()?.name || 'Them';
     slot.replaceChildren(...[
-      p.mine && pillPad(p.mine, { mine: true, onEdit: () => pillPlanSheet(app, { forSlot: app.slot(), onSaved: () => draw(app.S.pills) }), onTake: async (d) => { const pad = await app.takePill(d); if (pad) app.S.pills = { ...app.S.pills, mine: pad }; return pad; } }),
+      p.mine && pillPad(p.mine, { mine: true,
+        onRetime: async (d, time) => { try { const pad = await app.backend.pillRetime(d.med, d.due, time); app.S.pills = { ...app.S.pills, mine: pad }; return pad; } catch (e) { toast(/bad_time/.test(String(e?.message)) ? 'That time doesn\'t fit this dose.' : 'Couldn\'t save. Try again.'); return null; } },
+        onEdit: () => pillPlanSheet(app, { forSlot: app.slot(), onSaved: () => draw(app.S.pills) }), onTake: async (d) => { const pad = await app.takePill(d); if (pad) app.S.pills = { ...app.S.pills, mine: pad }; return pad; } }),
       p.theirs && pillPad(p.theirs, { mine: false, name: theirName, onEdit: () => pillPlanSheet(app, { forSlot: 1 - app.slot(), onSaved: () => draw(app.S.pills) }) }),
     ].filter(Boolean));
   };

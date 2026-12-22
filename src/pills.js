@@ -10,6 +10,11 @@ import { sfx, buzz } from './feel.js';
 
 const LATE_H = 6;
 
+// "HH:MM" (24 h) of a time in a zone, for the time picker
+const hm = (iso, tz) => {
+  try { return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso)); }
+  catch { return new Date(iso).toTimeString().slice(0, 5); }
+};
 const clock = (iso, tz) => {
   try {
     return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(new Date(iso)).replace(':00', '').replace(' ', '').toLowerCase();
@@ -48,7 +53,7 @@ const allDone = (pad) => (pad.doses || []).length > 0 && pad.doses.every((d) => 
 
 // The pad. `mine` = you can pop; otherwise it's their pad, to look at.
 // onTake(dose) → the new pad (or null when it failed).
-export function pillPad(pad, { mine = true, name = 'Them', onTake, onEdit } = {}) {
+export function pillPad(pad, { mine = true, name = 'Them', onTake, onEdit, onRetime } = {}) {
   const box = h('div.pillpad');
   let busy = false;
   const draw = () => {
@@ -76,18 +81,37 @@ export function pillPad(pad, { mine = true, name = 'Them', onTake, onEdit } = {}
     const label = {
       soon: `opens ${clock(d.opens, tz)}`,
       open: `till ${clock(d.closes, tz)}`,
-      ontime: `⭐ ${clock(d.taken_at, tz)}`,
-      late: `✓ ${clock(d.taken_at, tz)}`,
+      ontime: `⭐ ${clock(d.taken_at, tz)}${mine && onRetime ? ' · edit' : ''}`,
+      late: `✓ ${clock(d.taken_at, tz)}${mine && onRetime ? ' · edit' : ''}`,
       missed: mine ? 'missed · took it?' : 'missed',
       gone: 'missed',
     }[st];
     const popped = st === 'ontime' || st === 'late';
-    const b = h(`button.blister-cell.${st}`, { type: 'button', disabled: !mine || popped || st === 'gone' ? true : null, 'aria-label': `${d.name}, ${label}` },
+    const b = h(`button.blister-cell.${st}`, { type: 'button', disabled: !mine || st === 'gone' || (popped && !onRetime) ? true : null, 'aria-label': `${d.name}, ${label}` },
       h('span.dome', popped ? h('span.foil') : pillCanvas(d.color)),
       h('span.blister-name', d.name),
       h('span.blister-when', label));
-    if (mine && !popped && st !== 'gone') b.onclick = () => pop(d, st, b);
+    if (mine && popped && onRetime) b.onclick = () => tookAt(d, { fix: true });
+    else if (mine && st === 'missed' && onRetime) b.onclick = () => tookAt(d, { fix: false, b });
+    else if (mine && !popped && st !== 'gone') b.onclick = () => pop(d, st, b);
     return b;
+  };
+  // "I took it at…": fix a popped pill's time, or log a missed one now or at the time she really took it
+  const tookAt = (d, { fix, b }) => {
+    const input = h('input.pill-time', { type: 'time', value: hm(fix ? d.taken_at : d.due, pad.tz) });
+    const save = async () => {
+      if (!input.value) { toast('Pick a time.'); return; }
+      s.close();
+      if (!fix) { const next = await onTake?.(d); if (!next) return; pad = next; }
+      const next = await onRetime(d, input.value);
+      if (next) { pad = next; draw(); toast(`Logged at ${clock(next.doses.find((x) => x.med === d.med && +new Date(x.due) === +new Date(d.due))?.taken_at || d.due, pad.tz)}.`); }
+    };
+    const s = sheet(fix ? 'When did you take it?' : 'Did you take it?', [
+      h('p.small.muted', `${d.name}, due ${clock(d.due, pad.tz)}.${fix ? ' The next one moves to match.' : ''}`),
+      fix ? null : btn('Taking it now', () => { s.close(); pop(d, 'missed', b); }, 'primary wide'),
+      field(fix ? 'Took it at' : 'Or I took it at', input),
+      btn(fix ? 'Save' : 'Log it', save, fix ? 'primary wide' : 'ghost wide'),
+    ].filter(Boolean));
   };
   const pop = async (d, st, b) => {
     if (busy) return;
@@ -222,5 +246,13 @@ export function demoPills() {
       return structuredClone(pad);
     },
     tz: async () => {},
+    retime: async (med, due, time) => {
+      const [hh, mm] = time.split(':').map(Number);
+      const at = new Date(due); at.setHours(hh, mm, 0, 0);
+      for (const x of pad.doses) if (+new Date(x.due) === +new Date(due) && x.taken_at && (x.med === med || ['m2', 'm3'].includes(med) && ['m2', 'm3'].includes(x.med))) {
+        x.taken_at = at.toISOString(); x.on_time = Math.abs(+at - +new Date(x.due)) <= W;
+      }
+      return structuredClone(pad);
+    },
   };
 }
