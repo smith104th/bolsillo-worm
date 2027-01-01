@@ -27,7 +27,7 @@ function careLine(label, iso, okH, badWord) {
   const fill = Math.max(0.06, 1 - hrs / (okH * 2.5));
   const ok = hrs <= okH;
   return h(`div.meter${ok ? '.ok' : ''}`, h('span.mono', label), h('b', iso ? ago(iso) : 'never'),
-    h('div.bar', h('span', { style: { width: `${Math.round(fill * 100)}%` } })), ok ? null : h('span.tag', badWord));
+    h('div.bar', h('span', { style: { width: `${Math.round(fill * 100)}%` } })), ok ? null : h('span.meter-word', badWord));
 }
 
 export function feedSheet(app) {

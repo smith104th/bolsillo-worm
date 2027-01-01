@@ -43,7 +43,13 @@ const showing = ([sel, re]) => {
   if (!new RegExp(re, 'i').test(el.innerText)) return `${sel} doesn't say /${re}/`;
   return true;
 };
-const sheetOpen = () => (document.querySelectorAll('.sheet').length ? true : 'no sheet opened');
+// a sheet is up, and nothing in it sticks out past its right edge (on a phone that lets it slide sideways)
+const sheetOpen = () => {
+  const cards = [...document.querySelectorAll('.sheet-card')];
+  if (!cards.length) return 'no sheet opened';
+  const wide = cards.find((c) => c.scrollWidth > c.clientWidth);
+  return wide ? `the sheet's content is ${wide.scrollWidth - wide.clientWidth}px wider than the sheet` : true;
+};
 const tap = (label) => `(() => { const b = [...document.querySelectorAll('#dock button')].find((x) => x.textContent.trim().toLowerCase().startsWith('${label}')); if (!b) throw new Error('no ${label} tab'); b.click(); })()`;
 
 const GAMES = [['soil', 'Soil'], ['design', 'Design Tinder'], ['art', 'Art Tinder'], ['letters', 'Five Letters'], ['house', 'Garden']];
