@@ -1,7 +1,7 @@
 // Visits: while one is on, both worms live in the same pocket and both headers say its city.
-// Medellín (Nov 26 to 30), then Buenos Aires (Dec 13, Vio flying in to Manu; end date is a guess
-// until Manu says). To move dates, change VISITS. `?together` forces the latest one on in the
-// demo, `?apart` forces it off.
+// Medellín (Nov 26 to 30), then Buenos Aires (from Dec 13, Vio with Manu; no end date yet, so it
+// stays on until Manu gives one: put it in `to`). To move dates, change VISITS. `?together` forces
+// the latest one on in the demo, `?apart` forces it off.
 // Argentina (Manu, Dec 13, Vio flying to Buenos Aires): both worms put on a boina from BOINA_FROM,
 // the menu is only Argentine food (draw.js), and three faint stars sit in the sky (draw.js).
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
@@ -16,7 +16,7 @@ export const VISITS = [
   {
     key: 'buenosaires',
     from: Date.parse('2026-12-13T00:00:00-03:00'),
-    to: Date.parse('2027-01-01T00:00:00-03:00'),
+    to: Infinity,
     place: { city: 'Buenos Aires', country: 'Argentina', lat: -34.6037, lon: -58.3816, tz: 'America/Argentina/Buenos_Aires' },
   },
 ];
